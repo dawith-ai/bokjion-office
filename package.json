@@ -1,0 +1,1 @@
+{"name":"dawith-bokjion-office","version":"0.10.0","private":true,"license":"MIT","type":"module","engines":{"node":">=24"},"scripts":{"start":"node selfhost/server.mjs","test":"node --test tests/*.test.mjs tests/*.test.cjs","create-user":"node selfhost/cli.mjs create-user"}}

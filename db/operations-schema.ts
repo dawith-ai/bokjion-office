@@ -1,0 +1,2 @@
+import { sqliteTable, text, integer, index } from "drizzle-orm/sqlite-core";
+export const metricReviews=sqliteTable("metric_reviews",{id:text("id").primaryKey(),orgId:text("org_id").notNull(),metricId:text("metric_id").notNull(),docId:text("doc_id").notNull(),version:integer("version").notNull(),plan:text("plan").notNull(),actual:text("actual").notNull(),createdAt:text("created_at").notNull()},t=>[index("metric_reviews_scope").on(t.orgId,t.metricId,t.version)]);

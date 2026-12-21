@@ -1,0 +1,152 @@
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync, readdirSync } from 'node:fs';
+import { createContext, runInContext } from 'node:vm';
+import assert from 'node:assert/strict';
+import { backupAction } from '../lib/backup.mjs';
+import { processOffice } from '../lib/office.mjs';
+
+const sqlite = new DatabaseSync(':memory:');
+for (const file of readdirSync(new URL('../drizzle/', import.meta.url)).filter(name => name.endsWith('.sql')).sort()) {
+  sqlite.exec(readFileSync(new URL('../drizzle/' + file, import.meta.url), 'utf8'));
+}
+const time = '2026-01-02T03:04:05.000Z';
+sqlite.exec(`
+  INSERT INTO organizations VALUES ('org','테스트 기관','${time}'), ('other','다른 기관','${time}');
+  INSERT INTO members VALUES ('org','admin','admin@test.com','관리자','admin'), ('other','other','other@test.com','다른 관리자','admin');
+  INSERT INTO documents VALUES ('doc','org','admin','기안','일반 기안','본문','pending','["manager"]',0,1,'${time}','${time}');
+  INSERT INTO audit VALUES ('audit','org','admin',NULL,'기관 생성','','${time}');
+  INSERT INTO invitations VALUES ('org','staff@test.com','staff','${time}');
+  INSERT INTO projects VALUES ('project','org',2026,'S01','세부사업','admin');
+  INSERT INTO budget_lines VALUES ('line','org','project','사업비','보조금',1000,1200,2);
+  INSERT INTO budget_changes VALUES ('change','org','line',200,'추경','admin','${time}');
+  INSERT INTO expenses VALUES ('expense','org','line','doc',100,'2026-01-03',NULL,NULL);
+  INSERT INTO metrics VALUES ('metric','org','project','급식','회','[1,1,1,1,1,1,1,1,1,1,1,1]','[0,0,0,0,0,0,0,0,0,0,0,0]',1);
+  INSERT INTO hr_requests VALUES ('hr','org','admin','doc','leave','2026-01-10','09:00','18:00',60,480,NULL);
+  INSERT INTO attendance VALUES ('org','admin','2026-01-02','${time}',NULL);
+  INSERT INTO resolutions VALUES ('doc','org','project','expense',NULL,'2026-01-03','거래처','사업비','보조금',100);
+  INSERT INTO journal VALUES ('doc','org','expense',NULL,'2026-01-03','사업비','예금',100,'admin','${time}');
+  INSERT INTO leave_allocations VALUES ('org','admin',2026,480,1);
+  INSERT INTO attendance_corrections VALUES ('doc','org','admin','2026-01-02',NULL,NULL,'${time}','2026-01-02T06:04:05.000Z',NULL,NULL);
+  INSERT INTO overtime_modes VALUES ('org','admin','2026-01','pay',1);
+  INSERT INTO departments VALUES ('org','dept','복지팀',1), ('other','dept','다른 부서',1);
+  INSERT INTO member_departments VALUES ('org','admin','dept');
+  INSERT INTO approval_templates VALUES ('org','form','결재서','일반 기안','제목','본문','["manager"]',1);
+  INSERT INTO metric_reviews VALUES ('review','org','metric','doc',1,'[]','[]','${time}');
+`);
+const scopedTables = sqlite.prepare(
+  "SELECT name FROM sqlite_schema t WHERE type='table' AND EXISTS(SELECT 1 FROM pragma_table_info(t.name) WHERE name='org_id')",
+).all().map(({ name }) => name).sort();
+const scopedColumns = Object.fromEntries(scopedTables.map(name => [name, sqlite.prepare('SELECT name FROM pragma_table_info(?)').all(name).map(column => column.name).sort()]));
+sqlite.exec("ALTER TABLE members ADD COLUMN session_token TEXT DEFAULT 'not-for-export'");
+const insertAudit = sqlite.prepare('INSERT INTO audit VALUES (?,?,?,?,?,?,?)');
+for (let i = 0; i < 110; i++) insertAudit.run('row-' + i, 'org', 'admin', null, 'created', '', time);
+
+const q = (sql, ...args) => ({ sql, args });
+const query = ({ sql, args }) => {
+  assert.match(sql, /^SELECT /);
+  return sqlite.prepare(sql).all(...args);
+};
+const context = {
+  q,
+  one: (sql, ...args) => query(q(sql, ...args))[0],
+  db: { batch: async statements => statements.map(statement => ({ results: query(statement) })) },
+  org: 'org',
+  m: { role: 'admin' },
+  now: () => time,
+  fail: (status, message) => { throw Object.assign(new Error(message), { status }); },
+  result: Response.json,
+};
+assert.equal(await backupAction({ action: 'other' }, context), null);
+for (const action of ['backup_export', 'backup_preview']) {
+  for (const role of ['staff', 'finance', 'manager']) {
+    await assert.rejects(backupAction({ action }, { ...context, m: { role } }), { status: 403 });
+  }
+}
+const backup = await (await backupAction({ action: 'backup_export' }, context)).json();
+assert.equal(backup.formatVersion, 1);
+assert.equal(backup.organization.id, 'org');
+const expectedCounts = { members: 1, invitations: 1, documents: 1, audit: 111, projects: 1, budget_lines: 1, budget_changes: 1, expenses: 1, metrics: 1, hr_requests: 1, attendance: 1, resolutions: 1, journal: 1, leave_allocations: 1,
+  attendance_corrections: 1, overtime_modes: 1, departments: 1, member_departments: 1, approval_templates: 1, metric_reviews: 1 };
+assert.deepEqual(backup.counts, expectedCounts);
+assert.deepEqual(Object.fromEntries(Object.entries(backup.tables).map(([key, rows]) => [key, rows.length])), expectedCounts);
+assert.ok(Object.values(backup.tables).flat().every(row => row.org_id === 'org'));
+assert.doesNotMatch(JSON.stringify(backup), /not-for-export|session_token|다른 기관|other@test.com/);
+assert.equal(backup.tables.documents[0].approvers, '["manager"]');
+assert.equal(backup.tables.expenses[0].paid_at, null);
+const summary = { action: 'backup_preview', format: backup.format, formatVersion: backup.formatVersion, exportedAt: backup.exportedAt, organizationId: backup.organization.id, counts: backup.counts };
+const preview = await (await backupAction(summary, context)).json();
+assert.deepEqual(preview.counts, backup.counts);
+assert.equal(preview.organization.id, 'org');
+assert.deepEqual(Object.keys(preview.schema.tables).sort(), scopedTables);
+for (const name of scopedTables) assert.deepEqual(Object.keys(preview.schema.tables[name]).sort(), scopedColumns[name]);
+const { audit, ...missingAudit } = backup.counts;
+assert.equal(audit, 111);
+for (const bad of [
+  { formatVersion: 2 }, { counts: missingAudit }, { counts: { ...backup.counts, audit: -1 } },
+  { counts: { ...backup.counts, audit: '111' } }, { organizationId: 'other' },
+  { exportedAt: '2026-02-31T00:00:00.000Z' },
+]) {
+  await assert.rejects(backupAction({ ...summary, ...bad }, context), { status: 400 });
+}
+await assert.rejects(backupAction(summary, { ...context, one: async () => null }), { status: 404 });
+
+const adapter = {
+  prepare(sql) {
+    return { bind(...args) {
+      const statement = q(sql, ...args);
+      return { statement, first: async () => query(statement)[0], all: async () => ({ results: query(statement) }) };
+    } };
+  },
+  batch: statements => context.db.batch(statements.map(({ statement }) => statement)),
+};
+const request = (body, origin = 'https://test.local') => new Request('https://test.local/api/office?org=org', {
+  method: 'POST', headers: { origin, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+});
+const admin = { id: 'admin', email: 'admin@test.com', name: '관리자' };
+const exportedResponse = await processOffice(request({ action: 'backup_export' }), adapter, admin);
+assert.equal(exportedResponse.status, 200);
+assert.equal(exportedResponse.headers.get('cache-control'), 'no-store');
+assert.deepEqual((await exportedResponse.json()).counts, expectedCounts);
+assert.equal((await processOffice(request(summary), adapter, admin)).status, 200);
+assert.equal((await processOffice(request({ action: 'backup_export' }, 'https://external.test'), adapter, admin)).status, 403);
+assert.equal((await processOffice(request({ action: 'backup_export' }), adapter, { id: 'other', email: 'other@test.com' })).status, 403);
+assert.equal((await processOffice(request({ ...summary, payload: 'x'.repeat(50000) }), adapter, admin)).status, 413);
+
+const browser = createContext({ manifest: backup, schema: preview.schema });
+runInContext(readFileSync(new URL('../public/office/backup.js', import.meta.url), 'utf8'), browser);
+runInContext('backupInspectRows(manifest, schema)', browser);
+for (const code of [
+  'manifest.tables.documents[0].org_id = "other"',
+  'manifest.tables.expenses[0].amount = "100"',
+  'manifest.tables.members[0].token = "unexpected"',
+]) {
+  browser.manifest = structuredClone(backup);
+  runInContext(code, browser);
+  assert.throws(() => runInContext('backupInspectRows(manifest, schema)', browser), /번째 행/);
+}
+const largeBackup = structuredClone(backup);
+largeBackup.tables.audit.forEach(row => { row.detail = '업무 기록'.repeat(100); });
+const contents = JSON.stringify(largeBackup);
+assert.ok(contents.length > 50000);
+const output = { textContent: '', innerHTML: '' };
+const fileInput = { disabled: false, files: [{ text: async () => contents }] };
+const button = { disabled: false };
+browser.form = {
+  querySelector: selector => selector === 'button' ? button : output,
+  elements: { backupFile: fileInput },
+  isConnected: true,
+};
+browser.org = 'org';
+browser.say = () => {};
+browser.esc = String;
+browser.date = String;
+browser.table = () => '<table></table>';
+browser.api = async sent => {
+  assert.deepEqual(JSON.parse(JSON.stringify(sent)), summary);
+  return preview;
+};
+await runInContext('backupRun("backup_preview", form)', browser);
+assert.match(output.innerHTML, /파일 구조와 기관 ID가 일치합니다/);
+assert.equal(fileInput.disabled, false);
+assert.equal(button.disabled, false);
+console.log('PASS: backup permissions, tenant isolation, complete table snapshot, credential exclusion, read-only preview, row validation');
