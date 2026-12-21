@@ -14,6 +14,7 @@ sqlite.exec(`
   INSERT INTO organizations VALUES ('org','테스트 기관','${time}'), ('other','다른 기관','${time}');
   INSERT INTO members VALUES ('org','admin','admin@test.com','관리자','admin'), ('other','other','other@test.com','다른 관리자','admin');
   INSERT INTO documents VALUES ('doc','org','admin','기안','일반 기안','본문','pending','["manager"]',0,1,'${time}','${time}');
+  INSERT INTO document_drafts VALUES ('draft','org','admin','임시저장','일반 기안','개인 임시 본문','[]',1,'${time}','${time}');
   INSERT INTO audit VALUES ('audit','org','admin',NULL,'기관 생성','','${time}');
   INSERT INTO invitations VALUES ('org','staff@test.com','staff','${time}');
   INSERT INTO projects VALUES ('project','org',2026,'S01','세부사업','admin');
@@ -34,7 +35,7 @@ sqlite.exec(`
   INSERT INTO metric_reviews VALUES ('review','org','metric','doc',1,'[]','[]','${time}');
 `);
 const scopedTables = sqlite.prepare(
-  "SELECT name FROM sqlite_schema t WHERE type='table' AND EXISTS(SELECT 1 FROM pragma_table_info(t.name) WHERE name='org_id')",
+  "SELECT name FROM sqlite_schema t WHERE type='table' AND t.name<>'document_drafts' AND EXISTS(SELECT 1 FROM pragma_table_info(t.name) WHERE name='org_id')",
 ).all().map(({ name }) => name).sort();
 const scopedColumns = Object.fromEntries(scopedTables.map(name => [name, sqlite.prepare('SELECT name FROM pragma_table_info(?)').all(name).map(column => column.name).sort()]));
 sqlite.exec("ALTER TABLE members ADD COLUMN session_token TEXT DEFAULT 'not-for-export'");
@@ -70,7 +71,7 @@ const expectedCounts = { members: 1, invitations: 1, documents: 1, audit: 111, p
 assert.deepEqual(backup.counts, expectedCounts);
 assert.deepEqual(Object.fromEntries(Object.entries(backup.tables).map(([key, rows]) => [key, rows.length])), expectedCounts);
 assert.ok(Object.values(backup.tables).flat().every(row => row.org_id === 'org'));
-assert.doesNotMatch(JSON.stringify(backup), /not-for-export|session_token|다른 기관|other@test.com/);
+assert.doesNotMatch(JSON.stringify(backup), /not-for-export|session_token|다른 기관|other@test.com|개인 임시 본문/);
 assert.equal(backup.tables.documents[0].approvers, '["manager"]');
 assert.equal(backup.tables.expenses[0].paid_at, null);
 const summary = { action: 'backup_preview', format: backup.format, formatVersion: backup.formatVersion, exportedAt: backup.exportedAt, organizationId: backup.organization.id, counts: backup.counts };

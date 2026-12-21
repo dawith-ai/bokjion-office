@@ -3,6 +3,18 @@ export const organizations=sqliteTable("organizations",{id:text("id").primaryKey
 export const members=sqliteTable("members",{orgId:text("org_id").notNull().references(()=>organizations.id),userId:text("user_id").notNull(),email:text("email").notNull(),name:text("name").notNull(),role:text("role").notNull()},t=>[primaryKey({columns:[t.orgId,t.userId]}),index("member_user").on(t.userId)]);
 export const invitations=sqliteTable("invitations",{orgId:text("org_id").notNull().references(()=>organizations.id),email:text("email").notNull(),role:text("role").notNull(),createdAt:text("created_at").notNull()},t=>[primaryKey({columns:[t.orgId,t.email]})]);
 export const documents=sqliteTable("documents",{id:text("id").primaryKey(),orgId:text("org_id").notNull().references(()=>organizations.id),authorId:text("author_id").notNull(),title:text("title").notNull(),kind:text("kind").notNull(),body:text("body").notNull(),status:text("status").notNull(),approvers:text("approvers").notNull(),step:integer("step").notNull().default(0),version:integer("version").notNull().default(1),createdAt:text("created_at").notNull(),updatedAt:text("updated_at").notNull()},t=>[index("docs_org").on(t.orgId)]);
+export const documentDrafts = sqliteTable("document_drafts", {
+  id: text("id").primaryKey(),
+  orgId: text("org_id").notNull().references(() => organizations.id),
+  authorId: text("author_id").notNull(),
+  title: text("title").notNull(),
+  kind: text("kind").notNull(),
+  body: text("body").notNull(),
+  approvers: text("approvers").notNull(),
+  version: integer("version").notNull().default(1),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, table => [index("document_drafts_author_updated").on(table.orgId, table.authorId, table.updatedAt, table.id)]);
 export const audit=sqliteTable("audit",{id:text("id").primaryKey(),orgId:text("org_id").notNull().references(()=>organizations.id),actorId:text("actor_id").notNull(),documentId:text("document_id"),action:text("action").notNull(),detail:text("detail").notNull(),createdAt:text("created_at").notNull()},t=>[index("audit_org").on(t.orgId)]);
 export const projects=sqliteTable("projects",{id:text("id").primaryKey(),orgId:text("org_id").notNull().references(()=>organizations.id),year:integer("year").notNull(),code:text("code").notNull(),name:text("name").notNull(),ownerId:text("owner_id").notNull()},t=>[uniqueIndex("project_code_year").on(t.orgId,t.year,t.code)]);
 export const budgetLines=sqliteTable("budget_lines",{id:text("id").primaryKey(),orgId:text("org_id").notNull(),projectId:text("project_id").notNull().references(()=>projects.id),account:text("account").notNull(),fund:text("fund").notNull(),original:integer("original").notNull(),current:integer("current").notNull(),version:integer("version").notNull().default(1)},t=>[uniqueIndex("budget_dimensions").on(t.orgId,t.projectId,t.account,t.fund)]);

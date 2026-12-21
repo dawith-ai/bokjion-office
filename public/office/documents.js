@@ -1,0 +1,28 @@
+let editingDraft=null,composerState=null;
+function resetComposer(){editingDraft=null;composerState=null;chain=['']}
+function readComposer(f){if(!DawithEditor.sync(f))throw Error('본문은 20,000자 이하로 작성해 주세요.');const v=Object.fromEntries(new FormData(f));return {kind:v.kind,title:v.title,body:v.body,approvers:chain.filter(Boolean)}}
+function renderComposer(box){
+ const v=composerState||editingDraft||{kind:'일반 기안',title:'',body:''};
+ const eligible=data.members.filter(m=>m.user_id!==data.user.id&&m.role!=='staff');
+ box.innerHTML='<div class="panel"><div class="row"><h2>'+(editingDraft?'임시 문서 수정':'새 문서 작성')+'</h2><button data-tab="docs">문서함</button></div><form data-action="compose_document"><label for="kind">문서 양식</label><select id="kind" name="kind">'+kinds.map(k=>'<option '+(v.kind===k?'selected':'')+'>'+esc(k)+'</option>').join('')+'</select><label for="title">문서 제목</label><input id="title" name="title" maxlength="150" required value="'+esc(v.title)+'" placeholder="문서 제목을 입력하세요"><label>본문</label>'+DawithEditor.field(v.body,v.kind)+'<label>결재선 (위에서부터 순서대로)</label>'+(!eligible.length?'<p class="muted">결재 권한을 가진 직원이 없습니다. 임시저장은 가능하며, 직원 등록 후 상신할 수 있습니다.</p>':'')+'<div id="chain">'+chain.map((id,i)=>'<div class="approver"><select aria-label="결재자 '+(i+1)+'" data-approver="'+i+'"><option value="">직원 선택</option>'+eligible.map(m=>'<option value="'+esc(m.user_id)+'" '+(id===m.user_id?'selected':'')+'>'+esc(m.name)+' · '+roles[m.role]+'</option>').join('')+'</select>'+(i?'<button type="button" data-remove="'+i+'">삭제</button>':'')+'</div>').join('')+'</div><button type="button" data-add>결재자 추가</button><div class="actions"><button type="button" data-preview-draft>문서 미리보기</button><button type="button" data-save-draft>임시저장</button><button class="primary" type="submit">결재 요청</button></div><p class="muted">예산·지출, 근태와 실적을 자동 반영하는 문서는 해당 업무 메뉴에서 작성하세요.</p></form></div>';
+ box.insertAdjacentHTML('beforeend',renderAdminTemplateSubmit());
+}
+function draftList(){const drafts=data.drafts||[];return '<div class="panel"><h3>내 임시저장 문서 ('+drafts.length+')</h3><ul class="list">'+(drafts.length?drafts.map(d=>'<li class="row"><button class="doc" data-edit-draft="'+esc(d.id)+'"><strong>'+esc(d.title||'제목 없음')+'</strong><div class="muted">'+esc(d.kind)+' · '+date(d.updated_at)+'</div></button><button data-delete-draft="'+esc(d.id)+'" aria-label="임시 문서 삭제">삭제</button></li>').join(''):'<li class="muted">임시저장한 문서가 없습니다.</li>')+'</ul></div>'}
+function documentSheet(d){return '<article class="doc-print-sheet"><h2>'+esc(d.kind)+'</h2><div class="signature-grid">'+(d.approvers||[]).map((id,i)=>'<div><small>'+esc(name(id))+'</small><strong>'+(i<(d.step||0)?'승인':i===d.step&&d.status==='pending'?'대기':'미처리')+'</strong></div>').join('')+'</div><table class="doc-meta"><tr><th>제목</th><td>'+esc(d.title||'제목 없음')+'</td></tr><tr><th>기안자</th><td>'+esc(name(d.author_id||data.user.id))+'</td></tr><tr><th>작성일</th><td>'+esc(date(d.created_at||new Date()))+'</td></tr><tr><th>상태</th><td>'+esc(statuses[d.status]||'임시저장 / 미상신')+'</td></tr></table><div class="doc-rendered">'+DawithEditor.bodyHtml(d.body)+'</div></article>'}
+function previewComposer(f){try{const v=readComposer(f);const dialog=document.createElement('dialog');dialog.className='document-preview';dialog.innerHTML='<div class="row no-print"><h3>문서 미리보기</h3><div class="actions"><button type="button" data-print-doc>인쇄 / PDF</button><button type="button" data-close-preview>닫기</button></div></div>'+documentSheet(v);document.body.appendChild(dialog);dialog.addEventListener('click',e=>{if(e.target.closest('[data-close-preview]'))dialog.close();if(e.target.closest('[data-print-doc]'))printDawithDocument()});dialog.addEventListener('close',()=>dialog.remove());dialog.showModal()}catch(e){say(e.message)}}
+async function saveComposer(f,submit){if(busy)return;let v;try{v=readComposer(f);if(submit&&(!v.title.trim()||!v.body.trim()||!v.approvers.length||v.approvers.length!==chain.length||new Set(v.approvers).size!==v.approvers.length))throw Error('제목, 본문 및 중복되지 않는 결재자를 입력해 주세요.')}catch(e){say(e.message);return}busy=true;const buttons=main.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);try{
+ const r=await api({...v,action:editingDraft?'update_draft':'create_draft',...(editingDraft?{id:editingDraft.id,version:editingDraft.version}:{})});
+ editingDraft=r.draft||{...v,id:r.id,version:r.version};composerState=v;say('임시저장되었습니다.');
+ if(submit){const result=await api({action:'submit_draft',id:editingDraft.id,version:editingDraft.version});resetComposer();tab='docs';selected=result.id;say('결재 요청이 완료되었습니다.')}else{tab='docs';selected='';resetComposer()}
+ await load();
+ }catch(e){say((editingDraft?'문서는 임시저장 상태로 유지됩니다. ':'')+e.message)}finally{busy=false;buttons.forEach(b=>b.disabled=false)}
+}
+async function deleteDraft(id){const d=(data.drafts||[]).find(x=>x.id===id);if(!d||!confirm('이 임시 문서를 삭제하시겠습니까?'))return;await action({action:'delete_draft',id:d.id,version:d.version})}
+function documentClick(b){const d=b.dataset,f=main.querySelector('form[data-action="compose_document"]');if(d.editDraft){editingDraft=(data.drafts||[]).find(x=>x.id===d.editDraft);if(!editingDraft)return true;composerState=null;chain=editingDraft.approvers.length?[...editingDraft.approvers]:[''];tab='write';selected='';render();return true}
+ if(d.deleteDraft){deleteDraft(d.deleteDraft);return true}
+ if('saveDraft'in d){saveComposer(f,false);return true}
+ if('previewDraft'in d){previewComposer(f);return true}
+ if('printDoc'in d){printDawithDocument();return true}
+ if(f&&('add'in d||'remove'in d)){try{composerState=readComposer(f);if('add'in d&&chain.length<8)chain.push('');if('remove'in d)chain.splice(+d.remove,1);render()}catch(e){say(e.message)}return true}
+ return false;
+}

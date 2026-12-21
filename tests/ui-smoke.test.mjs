@@ -3,11 +3,12 @@
 import vm from 'node:vm';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-const files=['csv','modules','operations','accounting','hr-advanced','admin-settings','backup','office'];
+const files=['csv','modules','operations','accounting','hr-advanced','admin-settings','backup','documents','office'];
 const elements={};
 function element(){return {innerHTML:'',textContent:'',hidden:false,addEventListener(){},querySelector(){return {remove(){},addEventListener(){}}},querySelectorAll(){return []},insertAdjacentHTML(_pos,html){this.innerHTML+=html}}}
 const document={getElementById:id=>elements[id]??=(element()),addEventListener(){}};
 const context=vm.createContext({document,console,Date,JSON,URL,window:{},setTimeout,clearTimeout});
+vm.runInContext(fs.readFileSync('public/demo/editor.js','utf8'),context);
 for(const name of files){let s=fs.readFileSync('public/office/'+name+'.js','utf8');if(name==='office')s=s.replace(/\nload\(\);\s*$/,'');vm.runInContext(s,context,{filename:name+'.js'})}
 const y=new Date().getFullYear(),p={id:'p',year:y,code:'S1',name:'<사업>',owner_id:'me'},b={id:'b',project_id:'p',account:'급식비',fund:'보조금',original:100000,current:100000,reserved:40000,spent:0,version:1};
 const fixture={role:'admin',user:{id:'me',name:'박복지',email:'test@example.invalid'},organization:{id:'org',name:'시험기관'},members:[{user_id:'me',name:'관리자',role:'admin'},{user_id:'other',name:'팀장',role:'manager'}],documents:[],invitations:[],audit:[],adminSettings:{departments:[],memberDepartments:[],templates:[]},modules:{projects:[p],budgets:[b],metrics:[{id:'m',project_id:'p',name:'연인원',unit:'명',plan:Array(12).fill(10),actual:Array(12).fill(5),version:1}],expenses:[],changes:[],hr:[],attendance:[],metricReviews:[],accounting:[],hrAdvanced:{balances:[],corrections:[],monthly:[]}}};
@@ -17,6 +18,8 @@ for(const k of ['erp','budget','performance','hr','accounting','settings','backu
  context.active=k;vm.runInContext('tab=active;render()',context);
  const html=elements.section.innerHTML;
  assert.ok(html.length>20,k);assert.ok(!html.includes('undefined'),k+' rendered undefined');
+ if(k==='write'){assert.ok(html.includes('contenteditable'));assert.ok(html.includes('임시저장'));assert.ok(html.includes('회의록'))}
+ if(k==='docs')assert.ok(html.includes('내 임시저장 문서'));
  if(k==='erp')assert.ok(html.includes('&lt;사업&gt;'),'project names must be escaped');
 }
 context.fixture.role='staff';vm.runInContext("data=fixture;tab='hr';render()",context);
