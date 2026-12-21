@@ -38,7 +38,7 @@ function redirect(res, path, cookie) {
 function page(res, status, title, content) {
   send(res, status, `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Dawith 복지온 · ${title}</title>
-<link rel="icon" href="/brand/dawith-ci.webp"><link rel="stylesheet" href="/office/office.css?v=10"></head><body>
+<link rel="icon" href="/brand/dawith-ci.webp"><link rel="stylesheet" href="/office/office.css?v=11"></head><body>
 <a class="skip" href="#main">본문 바로가기</a><header><a class="brand" href="/" aria-label="Dawith 복지온 홈"><img src="/brand/dawith-ci.webp" alt="" width="38" height="38"><span class="brand-text"><strong>복지온</strong><small>by Dawith</small></span></a></header>
 <main id="main"><section class="panel"><h1>${title}</h1>${content}</section></main></body></html>`,
   { 'Content-Type': mime['.html'] });

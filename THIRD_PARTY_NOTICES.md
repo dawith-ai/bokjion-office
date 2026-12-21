@@ -6,6 +6,7 @@
 
 | 구성 요소 | 경로 | 라이선스 및 출처 |
 | --- | --- | --- |
+| Pretendard Variable | `public/demo/fonts/PretendardVariable.woff2` | SIL OFL 1.1. [라이선스](public/demo/fonts/Pretendard-LICENSE.txt) · [Pretendard](https://github.com/orioncactus/pretendard) |
 | Noto Sans CJK KR 서브셋 WOFF | `public/demo/fonts/noto-kr-{Regular,Bold}.woff` | SIL Open Font License 1.1. [동봉된 고지](public/demo/fonts/LICENSE.txt) · [Noto CJK](https://github.com/notofonts/noto-cjk) |
 | Tabler Icons SVG | `public/demo/icons/` | MIT. [동봉된 고지](public/demo/icons/LICENSE) · [Tabler Icons](https://github.com/tabler/tabler-icons) |
 

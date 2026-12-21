@@ -1,0 +1,14 @@
+import {mkdir,cp,readFile,writeFile,rm} from 'node:fs/promises';
+const root = new URL('../', import.meta.url);
+const dir = new URL('demo-dist/',root);
+await rm(dir,{recursive:true,force:true});
+await mkdir(dir,{recursive:true});
+await cp(new URL('public/demo/',root),new URL('demo/',dir),{recursive:true});
+await mkdir(new URL('brand/',dir),{recursive:true});
+await cp(new URL('public/brand/dawith-ci.webp',root),new URL('brand/dawith-ci.webp',dir));
+await mkdir(new URL('office/',dir),{recursive:true});
+await cp(new URL('public/office/office.css',root),new URL('office/office.css',dir));
+const guide = (await readFile(new URL('public/brand/guide.html',root),'utf8')).replaceAll('href="/office/index.html"','href="https://bokjion-office.hospitablecharm9.chatgpt.site/"');
+await writeFile(new URL('brand/guide.html',dir),guide);
+await writeFile(new URL('index.html',dir),'<!doctype html><html lang="ko"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/demo/"><title>Dawith 복지온 체험판</title><a href="/demo/">복지온 체험판 열기</a></html>');
+console.log('Static demo built; no institutional API or database included.');
