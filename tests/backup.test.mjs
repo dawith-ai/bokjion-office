@@ -15,6 +15,8 @@ sqlite.exec(`
   INSERT INTO members VALUES ('org','admin','admin@test.com','관리자','admin'), ('other','other','other@test.com','다른 관리자','admin');
   INSERT INTO documents VALUES ('doc','org','admin','기안','일반 기안','본문','pending','["manager"]',0,1,'${time}','${time}');
   INSERT INTO document_drafts VALUES ('draft','org','admin','임시저장','일반 기안','개인 임시 본문','[]',1,'${time}','${time}');
+  INSERT INTO document_attachments VALUES ('attachment','org','doc','공개첨부.txt',1,'text/plain','YQ==','${time}');
+  INSERT INTO document_attachments VALUES ('personal_attachment','org','draft','비공개첨부.txt',1,'text/plain','Yg==','${time}');
   INSERT INTO audit VALUES ('audit','org','admin',NULL,'기관 생성','','${time}');
   INSERT INTO invitations VALUES ('org','staff@test.com','staff','${time}');
   INSERT INTO projects VALUES ('project','org',2026,'S01','세부사업','admin');
@@ -35,7 +37,7 @@ sqlite.exec(`
   INSERT INTO metric_reviews VALUES ('review','org','metric','doc',1,'[]','[]','${time}');
 `);
 const scopedTables = sqlite.prepare(
-  "SELECT name FROM sqlite_schema t WHERE type='table' AND t.name<>'document_drafts' AND EXISTS(SELECT 1 FROM pragma_table_info(t.name) WHERE name='org_id')",
+  "SELECT name FROM sqlite_schema t WHERE type='table' AND t.name NOT IN ('document_drafts','document_attachments') AND EXISTS(SELECT 1 FROM pragma_table_info(t.name) WHERE name='org_id')",
 ).all().map(({ name }) => name).sort();
 const scopedColumns = Object.fromEntries(scopedTables.map(name => [name, sqlite.prepare('SELECT name FROM pragma_table_info(?)').all(name).map(column => column.name).sort()]));
 sqlite.exec("ALTER TABLE members ADD COLUMN session_token TEXT DEFAULT 'not-for-export'");
@@ -65,6 +67,9 @@ for (const action of ['backup_export', 'backup_preview']) {
 }
 const backup = await (await backupAction({ action: 'backup_export' }, context)).json();
 assert.equal(backup.formatVersion, 1);
+assert.equal(backup.attachmentContentsIncluded, false);
+assert.deepEqual(backup.attachmentManifest, [{id:'attachment',doc_id:'doc',filename:'공개첨부.txt',size:1,mime:'text/plain',created_at:time}]);
+assert.doesNotMatch(JSON.stringify(backup), /YQ==|Yg==|비공개첨부/);
 assert.equal(backup.organization.id, 'org');
 const expectedCounts = { members: 1, invitations: 1, documents: 1, audit: 111, projects: 1, budget_lines: 1, budget_changes: 1, expenses: 1, metrics: 1, hr_requests: 1, attendance: 1, resolutions: 1, journal: 1, leave_allocations: 1,
   attendance_corrections: 1, overtime_modes: 1, departments: 1, member_departments: 1, approval_templates: 1, metric_reviews: 1 };

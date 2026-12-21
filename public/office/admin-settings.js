@@ -22,7 +22,7 @@ function adminTemplateForm(template) {
     <label>양식 이름<input name="name" maxlength="80" value="${esc(template?.name)}" required></label>
     <label>문서 종류<select name="kind">${options}</select></label>
     <label>기본 제목<input name="title" maxlength="150" value="${esc(template?.title)}" required></label>
-    <label>본문 양식<textarea name="body" maxlength="20000" required>${esc(template?.body)}</textarea></label>
+    <label>본문 양식</label>${DawithEditor.field(template?.body||"",template?.kind||"일반 기안")}
     <p class="muted">결재자는 위에서부터 순서대로 문서를 처리합니다.</p>
     <div data-admin-approver-rows>${steps.map(adminApproverRow).join('')}</div>
     <div${steps.length >= 8 ? ' hidden' : ''}><button type="button" data-admin-approver-add>결재자 추가</button></div>
@@ -49,7 +49,7 @@ function renderAdminTemplateSubmit() {
       </select></label>
       <p class="muted" data-admin-template-route aria-live="polite"></p>
       <label>제목<input name="title" maxlength="150" required></label>
-      <label>내용<textarea name="body" maxlength="20000" required></textarea></label>
+      <label>내용</label>${DawithEditor.field("","일반 기안")}
       <div class="actions"><button class="primary">양식으로 상신</button></div>
     </form>
   </section>`;
@@ -123,7 +123,8 @@ document.addEventListener('change', event => {
   const template = data.adminSettings.templates.find(item => item.id === event.target.value);
   form.elements.version.value = template?.version ?? '';
   form.elements.title.value = template?.title ?? '';
-  form.elements.body.value = template?.body ?? '';
+  const editor=form.querySelector('.dawith-editor');
+  if(editor)editor.outerHTML=DawithEditor.field(template?.body||'',template?.kind||'일반 기안');
   const route = form.querySelector('[data-admin-template-route]');
   route.textContent = template ? `${template.kind} · ${template.approvers.map(name).join(' → ')}` : '';
 });

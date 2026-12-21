@@ -109,6 +109,25 @@ test('local sign-in, invitations, office data, backup and session lifecycle over
     assert.equal((await api(worker, org, { action: 'join' })).status, 200);
     assert.equal((await (await api(worker, org)).json()).role, 'staff');
     assert.equal((await api(worker, org, { action: 'backup_export' })).status, 403);
+    const {id: draftId} = await (await api(worker, org, { action: 'create_draft' })).json();
+    const attachmentPath = '/api/office?' + new URLSearchParams({org,document:draftId}).toString();
+    const source = '서버 저장 원본';
+    const uploaded = await app(attachmentPath + '&attachment=upload&filename=' + encodeURIComponent('원본.txt'), {
+      method:'POST',headers:{cookie:worker,origin:url,'Content-Type':'application/octet-stream'},body:source
+    });
+    assert.equal(uploaded.status,201);
+    const {attachment} = await uploaded.json();
+    const downloadPath=attachmentPath+'&attachment=download&id='+attachment.id;
+    const file=await app(downloadPath,{headers:{cookie:worker}});
+    assert.equal(file.status,200);
+    assert.equal(await file.text(),source);
+    assert.match(file.headers.get('content-disposition'),/^attachment;/);
+    assert.equal((await app(downloadPath,{headers:{cookie:admin}})).status,404);
+    assert.equal((await app(downloadPath)).status,401);
+    assert.equal((await app(attachmentPath + '&attachment=upload&filename=big.txt',{
+      method:'POST',headers:{cookie:worker,origin:url,'Content-Type':'application/octet-stream'},
+      body:'x'.repeat(512_001)
+    })).status,413);
     const backup = await api(admin, org, { action: 'backup_export' });
     assert.equal(backup.status, 200);
     assert.equal((await backup.json()).tables.members.length, 2);

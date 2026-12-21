@@ -28,3 +28,13 @@ export * from "./accounting-schema";
 export * from "./hr-advanced-schema";
 export * from "./admin-schema";
 export * from "./operations-schema";
+export const documentAttachments=sqliteTable("document_attachments",{
+  id:text("id").primaryKey(),
+  orgId:text("org_id").notNull().references(()=>organizations.id),
+  docId:text("doc_id").notNull(),
+  filename:text("filename").notNull(),
+  size:integer("size").notNull(),
+  mime:text("mime").notNull(),
+  content:text("content").notNull(),
+  createdAt:text("created_at").notNull(),
+},t=>[index("document_attachments_doc").on(t.orgId,t.docId)]);

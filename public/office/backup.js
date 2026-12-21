@@ -13,7 +13,7 @@ function renderBackup(box) {
     <section class="panel">
       <h2>기관 백업</h2>
       <p class="notice">백업 파일에는 직원 이름·이메일, 결재 본문, 근태 기록 등 개인정보가 포함될 수 있습니다. 지정된 저장소에 암호화해 보관하고, 접근 권한을 제한하세요.</p>
-      <p>현재 기관의 v0.9 업무 데이터를 JSON 파일로 다운로드합니다. 기관 관리자만 사용할 수 있습니다.</p>
+      <p>현재 기관의 업무 데이터를 JSON 파일로 다운로드합니다. 기관 관리자만 사용할 수 있습니다. 상신된 첨부파일의 목록만 포함되며, 실제 파일은 문서에서 별도로 다운로드해 보관해야 합니다. 개인 임시저장 문서와 첨부파일은 포함하지 않습니다.</p>
       <form data-action="backup_export">
         <button class="primary" type="submit">기관 백업 다운로드</button>
       </form>

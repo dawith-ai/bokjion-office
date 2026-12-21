@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MAX_ATTACHMENT_BYTES } from '../lib/document-attachments.mjs';
 import { processOffice } from '../lib/office.mjs';
 import { authService, normalizeEmail } from './auth.mjs';
 import { databasePath, officeAdapter, openDatabase } from './database.mjs';
@@ -176,9 +177,11 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
         if (!user) return json(res, 401, '로그인이 필요합니다.');
         const options = { method: req.method };
         if (req.method === 'POST') {
-          assertSameOrigin(req, site.origin, 'application/json');
-          options.headers = { origin: site.origin, 'Content-Type': 'application/json' };
-          options.body = await readBody(req, 200_000);
+          const upload = url.searchParams.get('attachment') === 'upload';
+          const type = upload ? 'application/octet-stream' : 'application/json';
+          assertSameOrigin(req, site.origin, type);
+          options.headers = { origin: site.origin, 'Content-Type': type };
+          options.body = await readBody(req, upload ? MAX_ATTACHMENT_BYTES : 200_000);
           user = auth.user(cookie);
           if (!user) return json(res, 401, '로그인이 필요합니다.');
         }

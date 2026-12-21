@@ -18,3 +18,13 @@
 .document-preview{max-width:min(900px,96vw);width:850px;max-height:94vh;overflow:auto;border:1px solid #cad6cb;border-radius:8px;padding:18px;background:white}.document-preview::backdrop{background:#1d2b2477}
 #dawith-print-target{display:none}
 @media print{body:has(#dawith-print-target)>*:not(#dawith-print-target){display:none!important}#dawith-print-target{display:block!important;visibility:visible!important}#dawith-print-target .doc-print-sheet{width:100%;max-width:none;position:static;border:0;padding:0;margin:0}#dawith-print-target .doc-print-sheet button{display:none!important}body:has(#dawith-print-target){background:white!important}}
+/* Paper-oriented layout retains a readable mobile editor, with explicit print breaks. */
+.doc-edit-area [data-page-break=true],.doc-rendered [data-page-break=true]{border-top:1px dashed #849487;margin:24px 0;height:0;position:relative}
+.doc-edit-area [data-page-break=true]::after,.doc-rendered [data-page-break=true]::after{content:"쪽 나누기";position:absolute;top:-10px;right:0;background:#fff;padding:0 6px;color:#68776b;font-size:12px}
+.doc-paper{min-height:510px}.doc-edit-area{min-height:430px}
+.doc-toolbar{position:relative}.doc-toolbar button{min-height:36px}
+.doc-rendered table thead{display:table-header-group}
+@media(max-width:700px){.doc-paper{min-height:400px}.doc-edit-area{min-height:330px}.doc-toolbar{flex-wrap:wrap;overflow:visible;gap:2px 3px}.doc-toolbar button{min-height:44px;padding:4px 7px}.tool-divider{display:none}}
+@media print{.doc-edit-area [data-page-break=true],.doc-rendered [data-page-break=true]{break-after:page;border:0;margin:0;height:0}.doc-edit-area [data-page-break=true]::after,.doc-rendered [data-page-break=true]::after{display:none}.doc-rendered h2,.doc-rendered h3{break-after:avoid}.doc-rendered p{orphans:2;widows:2}}
+.composer-save-status{font-size:13px;color:#4e6258;margin:0 0 14px;min-height:22px}
+.document-preview .row{display:flex;gap:12px;align-items:center;justify-content:space-between}
