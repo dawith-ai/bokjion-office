@@ -31,6 +31,11 @@ test('custom form builder and actual typed input controls stay escaped and role-
  assert.match(html,/<textarea data-field-value="f5"/);
  assert.match(html,/&lt;온라인&gt;/);
  assert.doesNotMatch(html,/<온라인>/);
+ html=vm.runInContext("renderTemplateInputs(template,{f1:'<장소>',f2:'2026-12-22',f4:'집합',f5:'<메모>'})",context);
+ assert.match(html,/value="&lt;장소&gt;"/);
+ assert.match(html,/value="2026-12-22"/);
+ assert.match(html,/value="집합" selected/);
+ assert.match(html,/&lt;메모&gt;<\/textarea>/);
  html=vm.runInContext('adminTemplateForm(template)',context);
  assert.match(html,/입력 항목 추가/);
  assert.match(html,/작성 가능 부서/);

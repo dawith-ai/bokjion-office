@@ -76,3 +76,18 @@ body{line-height:1.65;letter-spacing:-.005em}h1{font-weight:650;letter-spacing:-
 .workform label input[type=checkbox]{display:inline-block;width:18px;height:18px;min-height:0;margin:0 6px 0 0;vertical-align:middle;padding:0}
 .workform [data-template-fields] .actions{align-items:center}.workform [data-template-fields] .actions label{margin:0}
 [data-hrsummary-result] .notice .row{align-items:flex-end;flex-wrap:wrap}[data-hrsummary-result] .notice label{flex:1;min-width:180px}
+
+/* On narrow screens every destination is available without horizontal scrolling. */
+.mobile-office-nav{display:none}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.setup-checklist{list-style:none;margin:0;padding:0}
+.setup-checklist li{border-top:1px solid #e0e4e5;padding:12px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.setup-checklist li:first-child{border:0}
+.setup-checklist small{display:block}
+.setup-checklist .setup-done{color:#245e47;font-weight:600}
+@media(max-width:700px){
+ .mobile-office-nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;margin:0 0 12px;background:#fff;padding:8px;border:1px solid #d8dde2}
+ .mobile-office-nav label{margin:0;min-width:0}.mobile-office-nav select{min-width:0;padding:8px;font-size:16px}.mobile-office-nav button{padding:8px 11px;min-height:44px;white-space:nowrap}
+ .layout>.nav{display:none}.setup-checklist button{flex-shrink:0}.setup-checklist li{align-items:flex-start}
+ .ledger button{min-height:44px}
+}

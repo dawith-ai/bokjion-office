@@ -1,5 +1,5 @@
 const backupLabels = {
-  members: '직원', invitations: '초대', documents: '전자결재 문서', audit: '활동 기록',
+  members: '직원', invitations: '초대', invitation_departments: '초대 부서 배정', documents: '전자결재 문서', audit: '활동 기록',
   projects: '사업', budget_lines: '예산 항목', budget_changes: '예산 변경',
   expenses: '지출 품의·집행', metrics: '성과지표', hr_requests: '근태 신청', attendance: '출퇴근',
   resolutions: '회계 결의서', journal: '분개 기록', leave_allocations: '연차 부여',
@@ -68,7 +68,7 @@ function backupInspectRows(manifest, schema) {
   }
   for (const [name, columns] of Object.entries(schema.tables)) {
     const rows = manifest.tables[name];
-    if(['document_registrations','hr_month_closures'].includes(name)&&rows===undefined)continue;
+    if(['document_registrations','hr_month_closures','invitation_departments'].includes(name)&&rows===undefined)continue;
     const invalid = rows.findIndex(row => !backupRowMatches(row, columns) || row.org_id !== manifest.organization.id);
     if (invalid !== -1) {
       throw new Error((backupLabels[name] || name) + ' ' + (invalid + 1) + '번째 행의 필드 또는 기관 ID를 확인해 주세요.');
@@ -125,7 +125,7 @@ async function backupRun(actionName, form) {
     if (manifest.organization.id !== activeOrg) {
       throw new Error('현재 업무공간과 백업 파일의 기관이 일치하지 않습니다.');
     }
-    const names = Object.keys(backupLabels).filter(name=>!['document_registrations','hr_month_closures'].includes(name)||Object.hasOwn(manifest.tables,name));
+    const names = Object.keys(backupLabels).filter(name=>!['document_registrations','hr_month_closures','invitation_departments'].includes(name)||Object.hasOwn(manifest.tables,name));
     if (Object.keys(manifest.tables).length !== names.length || Object.keys(manifest.counts).length !== names.length
       || names.some(name => !Object.hasOwn(manifest.tables, name) || !Object.hasOwn(manifest.counts, name)
         || !Array.isArray(manifest.tables[name]) || manifest.counts[name] !== manifest.tables[name].length)) {

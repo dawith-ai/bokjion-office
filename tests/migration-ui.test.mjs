@@ -13,5 +13,8 @@ test('institution migration CSV/TSV inputs and validation',()=>{
  const row=['A','연인원','명',...Array(12).fill(25),...Array(12).fill(3)];
  assert.deepEqual(parse(h+'\n'+row.join(','),'metrics')[0].actual,Array(12).fill(3));
  row[4]='';assert.throws(()=>parse(h+'\n'+row.join(','),'metrics'),/정수/);
+ assert.deepEqual(parse('역할,이메일,부서명\n결재 관리자,staff@example.test,지역돌봄팀','staff'),[{email:'staff@example.test',role:'결재 관리자',department:'지역돌봄팀'}]);
+ assert.deepEqual(parse('이메일\t역할\nnew@example.test\tstaff','staff'),[{email:'new@example.test',role:'staff',department:''}]);
+ assert.throws(()=>parse('이메일,부서명\nnew@example.test,팀','staff'),/열 이름/);
  assert.throws(()=>parse('사업코드,사업명\n'+Array(51).fill('A,B').join('\n')),/50/);
 });

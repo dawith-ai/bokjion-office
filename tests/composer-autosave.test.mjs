@@ -42,3 +42,26 @@ test('a version conflict retains local content and prevents automatic overwrite'
  await run('autoSaveComposer()');
  assert.equal(calls.length,1);assert.equal(fields.body,'새 내용');assert.equal(run('data.drafts[0].body'),'본문');
 });
+
+test('custom composer sends only template identity, version and values, never client metadata; values trigger autosave',async()=>{
+ const {run,context,fields,calls}=harness();
+ fields.body='';fields.title='맞춤';
+ const f=context.main.querySelector('form');
+ // The DWDOC editor sync is stubbed, the actual typed field has a mutable value.
+ const input={dataset:{fieldValue:'f1'},value:''};
+ f.querySelectorAll=()=>[input];
+ run("composerState={kind:'일반 기안',title:'맞춤',body:'',approvers:['reviewer'],template:{id:'education',name:'교육',kind:'일반 기안',version:2,approvers:['reviewer'],fields:[{id:'f1',label:'교육 장소',required:true}]},fieldValues:{f1:''}}");
+ await run('autoSaveComposer()');
+ assert.equal(calls[0].action,'create_draft');
+ assert.equal(calls[0].templateId,'education');
+ assert.equal(calls[0].templateVersion,2);
+ assert.deepEqual(JSON.parse(JSON.stringify(calls[0].fieldValues)),{f1:''});
+ assert.equal(Object.hasOwn(calls[0],'template'),false);
+ input.value='<장소>';context.esc=s=>String(s).replaceAll('<','&lt;').replaceAll('>','&gt;');
+ assert.match(run('composerPreviewBody(readComposer(composerForm()))'),/&lt;장소&gt;/);
+ assert.equal(run('composerDirty()'),true);
+ await run('autoSaveComposer()');
+ assert.equal(calls[1].action,'update_draft');
+ assert.equal(calls[1].fieldValues.f1,'<장소>');
+ assert.equal(run('composerDirty()'),false);
+});

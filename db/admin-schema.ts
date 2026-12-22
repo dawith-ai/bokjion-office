@@ -1,5 +1,5 @@
 import { foreignKey, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import { members, organizations } from "./schema";
+import { invitations, members, organizations } from "./schema";
 
 export const departments = sqliteTable("departments", {
   orgId: text("org_id").notNull().references(() => organizations.id),
@@ -9,6 +9,17 @@ export const departments = sqliteTable("departments", {
 }, t => [
   primaryKey({ columns: [t.orgId, t.id] }),
   uniqueIndex("departments_org_name").on(t.orgId, t.name),
+]);
+
+// Optional department assignment carried by a pending authenticated invitation.
+export const invitationDepartments = sqliteTable("invitation_departments", {
+  orgId: text("org_id").notNull(),
+  email: text("email").notNull(),
+  departmentId: text("department_id").notNull(),
+}, t => [
+  primaryKey({ columns: [t.orgId, t.email] }),
+  foreignKey({ columns: [t.orgId, t.email], foreignColumns: [invitations.orgId, invitations.email] }).onDelete("cascade"),
+  foreignKey({ columns: [t.orgId, t.departmentId], foreignColumns: [departments.orgId, departments.id] }).onDelete("cascade"),
 ]);
 
 export const memberDepartments = sqliteTable("member_departments", {

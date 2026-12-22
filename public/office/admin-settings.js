@@ -53,14 +53,15 @@ function adminTemplateUsable(template) {
     (!template.allowedRoles?.length||template.allowedRoles.includes(data.role))&&
     (!template.departmentId||template.departmentId===department);
 }
-function renderTemplateInputs(template) {
+function renderTemplateInputs(template,values={}) {
   if(!template?.fields?.length)return '';
   return '<fieldset class="workform"><legend>양식 입력 항목</legend>'+template.fields.map(field=>{
     const attrs=' data-field-value="'+esc(field.id)+'"'+(field.required?' required':'');
     const label=esc(field.label)+(field.required?' (필수)':'');
-    const control=field.type==='long'?'<textarea'+attrs+' rows="4" maxlength="2000"></textarea>':field.type==='select'?
-      '<select'+attrs+'><option value="">선택하세요</option>'+field.options.map(v=>adminSettingsOption(v,v,false)).join('')+'</select>':
-      '<input'+attrs+' type="'+(field.type==='date'?'date':field.type==='number'?'number':'text')+'"'+(field.type==='number'?' step="any"':' maxlength="300"')+'>';
+    const value=values[field.id]??'';
+    const control=field.type==='long'?'<textarea'+attrs+' rows="4" maxlength="2000">'+esc(value)+'</textarea>':field.type==='select'?
+      '<select'+attrs+'><option value="">선택하세요</option>'+field.options.map(v=>adminSettingsOption(v,v,v===value)).join('')+'</select>':
+      '<input'+attrs+' type="'+(field.type==='date'?'date':field.type==='number'?'number':'text')+'"'+(field.type==='number'?' step="any"':' maxlength="300"')+' value="'+esc(value)+'">';
     return '<label>'+label+control+'</label>';
   }).join('')+'</fieldset>';
 }
@@ -86,27 +87,9 @@ function adminTemplateForm(template) {
 }
 
 function renderAdminTemplateSubmit() {
-  const templates = data.adminSettings?.templates ?? [];
-  if (!templates.length) return '';
-  const applicable = templates.filter(adminTemplateUsable);
-  if (!applicable.length) {
-    return '<section class="panel"><h2>결재 양식으로 기안</h2><p class="muted">현재 역할·부서에서 작성할 수 있고 본인이 결재자가 아닌 양식이 없습니다.</p></section>';
-  }
-  return `<section class="panel" id="custom-template-compose">
-    <h2>결재 양식으로 기안</h2>
-    <form class="workform" data-action="admin_template_submit">
-      <input type="hidden" name="version">
-      <label>결재 양식<select name="templateId" data-admin-template-select required>
-        ${adminSettingsOption('', '양식 선택', true)}
-        ${applicable.map(template => adminSettingsOption(template.id, template.name, false)).join('')}
-      </select></label>
-      <p class="muted" data-admin-template-route aria-live="polite"></p>
-      <label>제목<input name="title" maxlength="150" required></label>
-      <div data-admin-template-fields></div>
-      <label>내용</label>${DawithEditor.field("","일반 기안")}
-      <div class="actions"><button class="primary">양식으로 상신</button></div>
-    </form>
-  </section>`;
+  const applicable = (data.adminSettings?.templates ?? []).filter(adminTemplateUsable);
+  if(!applicable.length)return '';
+  return '<section class="panel" id="custom-template-compose"><h2>기관 맞춤 양식</h2><p class="muted">양식을 선택하면 지정된 결재선과 입력 항목으로 새 기안을 작성합니다.</p><div class="actions">'+applicable.map(t=>'<button type="button" data-start-template="'+esc(t.id)+'">'+esc(t.name)+'</button>').join('')+'</div></section>';
 }
 
 function renderAdminSettings(box) {
@@ -182,16 +165,7 @@ document.addEventListener('change', event => {
     const show=event.target.value==='select';row.querySelector('[data-options-wrap]').hidden=!show;options.disabled=!show;options.required=show;
     return;
   }
-  if (!event.target.matches('[data-admin-template-select]')) return;
-  const form = event.target.form;
-  const template = data.adminSettings.templates.find(item => item.id === event.target.value);
-  form.elements.version.value = template?.version ?? '';
-  form.elements.title.value = template?.title ?? '';
-  const editor=form.querySelector('.dawith-editor');
-  if(editor)editor.outerHTML=DawithEditor.field(template?.body||'',template?.kind||'일반 기안');
-  form.querySelector('[data-admin-template-fields]').innerHTML=renderTemplateInputs(template);
-  const route = form.querySelector('[data-admin-template-route]');
-  route.textContent = template ? `${template.kind} · ${template.approvers.map(name).join(' → ')}` : '';
+
 });
 
 document.addEventListener('click', event => {

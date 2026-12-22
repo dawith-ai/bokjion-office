@@ -118,3 +118,25 @@ await call('writer',org,{action:'metric_save',id:metric,plan:Array(12).fill(10),
 await call('writer',org,{action:'metric_review_submit',metricId:metric,version:2,approvers:['owner']},409);
 await call('writer',org,{action:'metric_review_submit',metricId:metric,version:3,approvers:['owner']},201);
 console.log('PASS: atomic budget transfer, same-fund restriction, version conflict, performance snapshots/approval');
+
+const {id:additional}=await call('owner',org,{action:'project_create',year:2026,code:'S02',name:'방문 사업',owner:'writer'},201);
+await call('owner',org,{action:'budget_create',projectId:additional,account:'교통비',fund:'자부담',amount:12345},201);
+const rollover={action:'year_copy',year:2026,confirmYear:2027,budgetMode:'original',metricMode:'plan',reason:'차년도 사업 구성'};
+await call('writer',org,rollover,403);
+await call('owner',org,{...rollover,confirmYear:2028},400);
+const cp=await call('owner',org,rollover);
+assert.equal(cp.projects,2);assert.equal(cp.budgets,4);assert.equal(cp.metrics,1);
+const after=(await call('owner',org)).modules,ids=new Set(after.projects.filter(p=>p.year===2027).map(p=>p.id));
+assert.equal(ids.size,2);
+const copied=after.budgets.filter(b=>ids.has(b.project_id));
+assert.equal(copied.find(b=>b.account==='사업비/급식비').current,100000);
+assert.ok(copied.every(b=>b.current===b.original&&b.spent===0&&b.reserved===0));
+const copiedMetric=after.metrics.find(m=>ids.has(m.project_id));
+assert.deepEqual(copiedMetric.plan,Array(12).fill(10));assert.deepEqual(copiedMetric.actual,Array(12).fill(0));
+assert.equal(after.expenses.filter(e=>copied.some(b=>b.id===e.line_id)).length,0);
+await call('owner',org,rollover,409);
+await call('owner',org,{...rollover,year:2027,confirmYear:2028,budgetMode:'empty',metricMode:'empty'});
+const more=(await call('owner',org)).modules,ids2=new Set(more.projects.filter(p=>p.year===2028).map(p=>p.id));
+assert.ok(more.budgets.filter(b=>ids2.has(b.project_id)).every(b=>b.current===0&&b.original===0));
+assert.deepEqual(more.metrics.find(m=>ids2.has(m.project_id)).plan,Array(12).fill(0));
+console.log('PASS: annual structure copy (two projects), atomic no-overwrite, clear amounts, authorization');
