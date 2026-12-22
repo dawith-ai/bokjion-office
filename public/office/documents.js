@@ -51,8 +51,8 @@ function renderComposer(box){
  (template?'<p><strong>'+esc(template.name)+'</strong> · '+esc(template.kind)+' · 양식 버전 '+esc(template.version)+'</p>':'<select id="kind" name="kind">'+kinds.map(k=>'<option '+(v.kind===k?'selected':'')+'>'+esc(k)+'</option>').join('')+'</select>')+
  '<label for="title">문서 제목</label><input id="title" name="title" maxlength="150" required value="'+esc(v.title)+'" placeholder="문서 제목을 입력하세요">'+(template?renderTemplateInputs(template,v.fieldValues||{}):'')+
  '<label>본문</label>'+DawithEditor.field(v.body,v.kind)+'<div class="attachment-section"><div class="row"><h3>붙임서류</h3><label class="attachment-picker">파일 추가<input type="file" data-attachment-input multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.docx,.xlsx,.hwp,.hwpx"></label></div><p class="muted">최대 3개 · 파일당 500KB. 상신 전에는 작성자만 열람할 수 있습니다.</p><div data-attachment-list data-scope="draft">'+(editingDraft?'첨부 목록을 불러오는 중…':'첨부파일 없음')+'</div></div><label>결재선 (위에서부터 순서대로)</label>'+
- (!template&&!eligible.length?'<p class="muted">결재 권한을 가진 직원이 없습니다. 임시저장은 가능하며, 직원 등록 후 상신할 수 있습니다.</p>':'')+route+
- '<div class="actions"><button type="button" data-preview-draft>문서 미리보기</button><button type="button" data-save-draft>임시저장</button><button class="primary" type="submit"'+(stale?' disabled':'')+'>결재 요청</button></div><p class="muted">예산·지출, 근태와 실적을 자동 반영하는 문서는 해당 업무 메뉴에서 작성하세요.</p></form></div>';
+ (!template&&!eligible.length?'<p class="muted">결재자가 아직 없습니다. 문서를 임시저장한 후 직원 초대와 수락을 완료하면 상신할 수 있습니다.</p><button type="button" data-tab="members">직원·결재자 확인</button>':'')+route+
+ '<div class="actions"><button type="button" data-preview-draft>문서 미리보기</button><button type="button" data-save-draft>임시저장</button><button class="primary" type="submit"'+(stale||(!template&&!eligible.length)?' disabled':'')+'>결재 요청</button></div><p class="muted">예산·지출, 근태와 실적을 자동 반영하는 문서는 해당 업무 메뉴에서 작성하세요.</p></form></div>';
  const custom=renderAdminTemplateSubmit();if(custom){box.insertAdjacentHTML('afterbegin',custom);}
  beginComposer();if(editingDraft)refreshAttachments(editingDraft.id,true);
 }

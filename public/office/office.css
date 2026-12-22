@@ -91,3 +91,11 @@ body{line-height:1.65;letter-spacing:-.005em}h1{font-weight:650;letter-spacing:-
  .layout>.nav{display:none}.setup-checklist button{flex-shrink:0}.setup-checklist li{align-items:flex-start}
  .ledger button{min-height:44px}
 }
+
+.start-guide h2{margin-bottom:14px}
+.start-step{padding:16px 0;border-top:1px solid #dce1e5}
+.start-step h3{font-size:17px;margin:0 0 8px}
+.start-step p{margin:8px 0;line-height:1.65}
+.start-step .workform{max-width:740px;margin:12px 0}
+.start-step .actions{flex-wrap:wrap}
+@media(max-width:700px){.start-step .actions>*{min-height:44px;flex:1 1 135px}.start-step .form-grid{grid-template-columns:1fr}}

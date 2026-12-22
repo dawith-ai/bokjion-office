@@ -29,3 +29,21 @@ assert.ok(!elements.section.innerHTML.includes('연차 부여량 설정'),'staff
 vm.runInContext("tab='docs';render()",context);
 assert.ok(!elements.main.innerHTML.includes('data-tab="backup"'),'staff cannot navigate backup');
 console.log('PASS: all 12 tabs render together; classic script compatibility; role based navigation and escaped text');
+
+// A brand-new institution has one admin and no ERP records. Render the real entry forms.
+const blank=structuredClone(fixture);
+blank.role='admin';blank.members=blank.members.slice(0,1);blank.documents=[];
+blank.modules.projects=[];blank.modules.budgets=[];blank.modules.metrics=[];
+context.blank=blank;vm.runInContext("data=blank;tab='home';render()",context);
+assert.match(elements.section.innerHTML,/결재자 등록 필요/);
+assert.match(elements.section.innerHTML,/data-action="project_create"/);
+assert.doesNotMatch(elements.section.innerHTML,/data-action="budget_create"/);
+vm.runInContext("tab='write';render()",context);
+assert.match(elements.section.innerHTML,/type="submit" disabled>결재 요청/);
+blank.members.push({user_id:'other',name:'팀장',role:'manager'});
+blank.modules.projects=[p];vm.runInContext("tab='home';render()",context);
+assert.match(elements.section.innerHTML,/상신 가능/);
+assert.match(elements.section.innerHTML,/data-action="budget_create"/);
+vm.runInContext("tab='write';render()",context);
+assert.match(elements.section.innerHTML,/type="submit">결재 요청/);
+console.log('PASS: first-time admin entry, real first project/budget forms, honest approval gate');

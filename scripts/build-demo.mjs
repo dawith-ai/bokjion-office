@@ -4,6 +4,8 @@ const dir = new URL('demo-dist/',root);
 await rm(dir,{recursive:true,force:true});
 await mkdir(dir,{recursive:true});
 await cp(new URL('public/demo/',root),new URL('demo/',dir),{recursive:true});
+const demoApp = new URL('demo/app.js',dir);
+await writeFile(demoApp,(await readFile(demoApp,'utf8')).replaceAll('href="/office/index.html"','href="https://bokjion-office.hospitablecharm9.chatgpt.site/"'));
 await mkdir(new URL('brand/',dir),{recursive:true});
 await cp(new URL('public/brand/dawith-ci.webp',root),new URL('brand/dawith-ci.webp',dir));
 await mkdir(new URL('office/',dir),{recursive:true});
