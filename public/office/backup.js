@@ -5,7 +5,7 @@ const backupLabels = {
   resolutions: '회계 결의서', journal: '분개 기록', leave_allocations: '연차 부여',
   attendance_corrections: '출퇴근 정정', overtime_modes: '월별 초과근무 처리 방식',
   departments: '부서', member_departments: '직원 부서 배정', approval_templates: '결재 양식',
-  metric_reviews: '성과 검토 기록',
+  metric_reviews: '성과 검토 기록', document_registrations: '문서번호 등록대장',
 };
 
 function renderBackup(box) {
@@ -31,11 +31,11 @@ function renderBackup(box) {
       <h2>기존 ERP 자료 이관</h2>
       <ol>
         <li>원본 ERP에서 회계연도별 사업 목록과 본예산 자료를 추출하고, 원본과 회계 근거 자료를 별도로 보관하세요.</li>
-        <li>같은 회계연도의 사업 코드를 먼저 등록하세요. 예산 항목별로 사업코드, 과목, 재원, 본예산(원)을 대응시키세요.</li>
+        <li>아래 이관 메뉴에서 같은 회계연도의 사업 목록을 먼저 등록하세요. 예산 항목별로 사업코드, 과목, 재원, 본예산(원)을 대응시키세요.</li>
         <li>예산·지출의 ‘기존 예산 일괄 가져오기’에서 양식을 내려받고, 신규 본예산을 최대 50행씩 미리보기한 뒤 등록하세요.</li>
-        <li>등록 후 사업·과목·재원별 건수와 금액을 원본 장부와 대조하세요. 증감 이력, 기존 지출·결재, 성과·근태의 과거 기록은 원본에서 별도 보관하세요.</li>
+        <li>등록 후 사업·과목·재원별 건수와 금액을 원본 장부와 대조하세요. 증감 이력, 기존 지출·결재, 근태의 과거 기록은 원본에서 별도 보관하세요. 월별 목표·실적은 아래 이관 메뉴를 사용하세요.</li>
       </ol>
-    </section>`;
+    </section>`+migrationSection();
   const fileInput = box.querySelector('[name="backupFile"]');
   const preview = box.querySelector('[data-backup-preview]');
   fileInput.addEventListener('change', () => { preview.textContent = ''; });
@@ -61,6 +61,7 @@ function backupInspectRows(manifest, schema) {
   }
   for (const [name, columns] of Object.entries(schema.tables)) {
     const rows = manifest.tables[name];
+    if(name==='document_registrations'&&rows===undefined)continue;
     const invalid = rows.findIndex(row => !backupRowMatches(row, columns) || row.org_id !== manifest.organization.id);
     if (invalid !== -1) {
       throw new Error((backupLabels[name] || name) + ' ' + (invalid + 1) + '번째 행의 필드 또는 기관 ID를 확인해 주세요.');
@@ -117,7 +118,7 @@ async function backupRun(actionName, form) {
     if (manifest.organization.id !== activeOrg) {
       throw new Error('현재 업무공간과 백업 파일의 기관이 일치하지 않습니다.');
     }
-    const names = Object.keys(backupLabels);
+    const names = Object.keys(backupLabels).filter(name=>name!=='document_registrations'||Object.hasOwn(manifest.tables,name));
     if (Object.keys(manifest.tables).length !== names.length || Object.keys(manifest.counts).length !== names.length
       || names.some(name => !Object.hasOwn(manifest.tables, name) || !Object.hasOwn(manifest.counts, name)
         || !Array.isArray(manifest.tables[name]) || manifest.counts[name] !== manifest.tables[name].length)) {

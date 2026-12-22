@@ -71,13 +71,14 @@ assert.equal(backup.attachmentContentsIncluded, false);
 assert.deepEqual(backup.attachmentManifest, [{id:'attachment',doc_id:'doc',filename:'공개첨부.txt',size:1,mime:'text/plain',created_at:time}]);
 assert.doesNotMatch(JSON.stringify(backup), /YQ==|Yg==|비공개첨부/);
 assert.equal(backup.organization.id, 'org');
-const expectedCounts = { members: 1, invitations: 1, documents: 1, audit: 111, projects: 1, budget_lines: 1, budget_changes: 1, expenses: 1, metrics: 1, hr_requests: 1, attendance: 1, resolutions: 1, journal: 1, leave_allocations: 1,
+const expectedCounts = { members: 1, invitations: 1, documents: 1, document_registrations: 1, audit: 111, projects: 1, budget_lines: 1, budget_changes: 1, expenses: 1, metrics: 1, hr_requests: 1, attendance: 1, resolutions: 1, journal: 1, leave_allocations: 1,
   attendance_corrections: 1, overtime_modes: 1, departments: 1, member_departments: 1, approval_templates: 1, metric_reviews: 1 };
 assert.deepEqual(backup.counts, expectedCounts);
 assert.deepEqual(Object.fromEntries(Object.entries(backup.tables).map(([key, rows]) => [key, rows.length])), expectedCounts);
 assert.ok(Object.values(backup.tables).flat().every(row => row.org_id === 'org'));
 assert.doesNotMatch(JSON.stringify(backup), /not-for-export|session_token|다른 기관|other@test.com|개인 임시 본문/);
 assert.equal(backup.tables.documents[0].approvers, '["manager"]');
+assert.deepEqual(backup.tables.document_registrations[0], { doc_id: 'doc', org_id: 'org', year: 2026, sequence: 1, registered_at: time, source: 'submitted' });
 assert.equal(backup.tables.expenses[0].paid_at, null);
 const summary = { action: 'backup_preview', format: backup.format, formatVersion: backup.formatVersion, exportedAt: backup.exportedAt, organizationId: backup.organization.id, counts: backup.counts };
 const preview = await (await backupAction(summary, context)).json();
@@ -85,6 +86,11 @@ assert.deepEqual(preview.counts, backup.counts);
 assert.equal(preview.organization.id, 'org');
 assert.deepEqual(Object.keys(preview.schema.tables).sort(), scopedTables);
 for (const name of scopedTables) assert.deepEqual(Object.keys(preview.schema.tables[name]).sort(), scopedColumns[name]);
+const legacyCounts = {...backup.counts};
+delete legacyCounts.document_registrations;
+const legacyPreview = await (await backupAction({ ...summary, counts: legacyCounts }, context)).json();
+assert.deepEqual(legacyPreview.counts, legacyCounts);
+assert.ok(!Object.hasOwn(legacyPreview.schema.tables, 'document_registrations'));
 const { audit, ...missingAudit } = backup.counts;
 assert.equal(audit, 111);
 for (const bad of [

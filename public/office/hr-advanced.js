@@ -1,3 +1,56 @@
+// An authoritative, read-only month snapshot. The export uses the exact same
+// returned rows, rather than recomputing from limited dashboard history.
+const hrSummarySnapshots=new WeakMap();
+const hrSummaryModes={pay:'수당',time_off:'보상휴가',review:'개별 검토'};
+const hrSummaryFields=[
+  ['recorded_days','출퇴근 기록 일수'],['complete_days','완료 일수'],['open_days','미퇴근 일수'],['invalid_days','오류 일수'],
+  ['elapsed_minutes','체류 시간(분)'],['leave_approved_minutes','승인 휴가(분)'],['leave_pending_minutes','결재 대기 휴가(분)'],
+  ['leave_pending_count','결재 대기 휴가(건)'],['overtime_approved_count','승인 초과근무 신청(건)'],
+  ['overtime_approved_minutes','승인 초과근무 신청(분)'],['overtime_pending_count','대기 초과근무 신청(건)'],
+  ['overtime_pending_minutes','대기 초과근무 신청(분)'],['report_approved_count','승인 초과근무 결과(건)'],
+  ['report_approved_minutes','승인 초과근무 결과(분)'],['report_pending_count','대기 초과근무 결과(건)'],
+  ['report_pending_minutes','대기 초과근무 결과(분)'],['awaiting_report_count','결과보고 미상신(건)'],
+  ['correction_pending_count','결재 대기 정정(건)'],['correction_applied_count','반영 완료 정정(건)'],
+  ['correction_unapplied_count','승인 후 미반영 정정(건)'],['correction_conflict_count','미반영 중 충돌(건)']
+];
+const hrSummaryFlag=r=>r.review_required?'확인 필요':r.recorded_days||r.leave_approved_minutes||r.report_approved_count||r.correction_applied_count?'현재 확인 항목 없음':'자료 없음';
+function hrSummaryCsv(snapshot){
+  const rows=[['조회 월','조회 시각(UTC)','직원','현재 부서',...hrSummaryFields.map(x=>x[1]),'보상 방식','점검 상태'],
+    ...snapshot.rows.map(r=>[snapshot.month,snapshot.generated_at,r.name,r.department||'미배정',...hrSummaryFields.map(x=>r[x[0]]),
+      hrSummaryModes[r.mode]||'미지정',hrSummaryFlag(r)])];
+  const safe=value=>{
+    let s=String(value??'');
+    // Prevent spreadsheet formula injection, including leading spaces or tabs.
+    if(typeof value==='string'&&(/^[\s\uFEFF]*[=+@-]/.test(s)||/^[\t\r\n]/.test(s)))s="'"+s;
+    return '"'+s.replaceAll('"','""')+'"';
+  };
+  return '\ufeff'+rows.map(r=>r.map(safe).join(',')).join('\r\n');
+}
+function hrSummaryUI(admin) {
+  return '<section class="panel" data-hrsummary-panel><div class="row"><h2>'+esc(hrMonth)+' '+(admin?'기관':'내')+' 월말 근태 점검</h2>'+
+    '<button type="button" data-hrsummary-query>월 집계 조회</button></div>'+
+    '<p class="muted">현재 조회 월의 전체 원본 기록을 다시 조회해 직원별 출퇴근, 휴가, 초과근무, 정정 대기 상태를 함께 점검합니다.</p>'+
+    '<div data-hrsummary-result aria-live="polite"><p class="muted">월 집계 조회 후 CSV를 내려받을 수 있습니다. 내려받은 인사 자료는 접근 권한과 보존 기준에 따라 안전하게 관리해 주세요.</p></div></section>';
+}
+function hrSummaryResult(snapshot){
+  const lines=snapshot.rows.map(r=>[
+    esc(r.name)+'<br><small class="muted">'+esc(r.department||'미배정')+'</small>',
+    '기록 '+fmt(r.recorded_days)+'일<br>완료 '+fmt(r.complete_days)+' · 미퇴근 '+fmt(r.open_days)+' · 오류 '+fmt(r.invalid_days),
+    duration(r.elapsed_minutes),
+    '승인 '+duration(r.leave_approved_minutes)+'<br>대기 '+duration(r.leave_pending_minutes)+' ('+fmt(r.leave_pending_count)+'건)',
+    '승인 신청 '+fmt(r.overtime_approved_count)+'건 · '+duration(r.overtime_approved_minutes)+'<br>대기 신청 '+fmt(r.overtime_pending_count)+'건 · '+duration(r.overtime_pending_minutes)+
+      '<br>승인 결과 '+fmt(r.report_approved_count)+'건 · '+duration(r.report_approved_minutes)+'<br>대기 결과 '+fmt(r.report_pending_count)+'건 · '+duration(r.report_pending_minutes),
+    fmt(r.awaiting_report_count)+'건',
+    '결재 대기 '+fmt(r.correction_pending_count)+'건<br>반영 완료 '+fmt(r.correction_applied_count)+'건<br>승인 후 미반영 '+fmt(r.correction_unapplied_count)+'건'+
+      (r.correction_conflict_count?'<br>원본 변경·시간 겹침 '+fmt(r.correction_conflict_count)+'건':''),
+    esc(hrSummaryModes[r.mode]||'미지정'),esc(hrSummaryFlag(r))
+  ]);
+  return '<div class="row"><p class="muted">조회 기준 '+esc(date(snapshot.generated_at))+' · '+fmt(snapshot.rows.length)+'명</p>'+
+    '<button type="button" data-hrsummary-export>월 집계 CSV 저장</button></div>'+
+    table(['직원','출퇴근 기록','체류 합계','휴가','초과근무 신청·결과','미보고','정정','보상 방식','점검'],lines)+
+    '<p class="muted">시작일 기준으로 합산하며, 승인된 초과근무 결과만 실제 시간으로 집계합니다. 미보고에는 미래 근무의 승인된 신청도 포함될 수 있습니다. 정정은 승인 후 실제 반영된 기록만 체류 시간에 포함됩니다. 미기록 일수나 체류 시간만으로 결근·근로시간·수당을 판정할 수 없습니다. 점검 상태는 마감 확정이나 급여 계산을 의미하지 않습니다.</p>';
+}
+
 function renderHrAdvanced(box) {
   const details=data.modules.hrAdvanced;
   if(!details)return;
@@ -30,6 +83,7 @@ function renderHrAdvanced(box) {
     tag(r.status),r.applied_at?esc(date(r.applied_at))+' · '+esc(name(r.applied_by)):
       r.status!=='approved'?'—':admin?btn('반영','hrapply',r.doc_id):'관리자 반영 대기']);
   box.insertAdjacentHTML('beforeend',
+    hrSummaryUI(admin)+
     '<section class="panel"><h2>'+esc(year)+'년 연차 잔액</h2>'+
     table(['직원','총 부여','승인','결재 대기','신청 가능'],leaveRows)+
     '<p class="muted">휴가는 시작일 기준으로 휴게시간을 뺀 만큼 연차에서 차감합니다. 기존 신청도 포함하며 대기분은 반려·회수 시 복원합니다. 부여량이 없으면 관리자 설정 후 신청할 수 있습니다.</p></section>'+allocate+
@@ -59,4 +113,32 @@ document.addEventListener('click',e=>{
   const target=e.target.closest('button[data-hrapply]');
   if(!target||busy)return;
   if(confirm('승인된 시각으로 출퇴근 기록을 변경할까요?'))action({action:'hr_correction_apply',id:target.dataset.hrapply});
+});
+
+document.addEventListener('click',async e=>{
+  const button=e.target.closest('button[data-hrsummary-query],button[data-hrsummary-export]');
+  if(!button||busy)return;
+  const panel=button.closest('[data-hrsummary-panel]'),out=panel?.querySelector('[data-hrsummary-result]');
+  if(!out)return;
+  const scope=()=>JSON.stringify([org,hrMonth,data.user.id,data.role]);
+  if(button.hasAttribute('data-hrsummary-export')){
+    const stored=hrSummarySnapshots.get(panel);
+    if(!stored||stored.scope!==scope())return;
+    const snapshot=stored.snapshot;
+    const url=URL.createObjectURL(new Blob([hrSummaryCsv(snapshot)],{type:'text/csv;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='복지온_월말근태_'+snapshot.month+'.csv';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    return;
+  }
+  const requested=scope(),month=hrMonth;
+  hrSummarySnapshots.delete(panel);
+  button.disabled=true;out.textContent='월 집계 자료를 조회하고 있습니다.';
+  try{
+    const snapshot=await api({action:'hr_month_summary',month});
+    if(!panel.isConnected||requested!==scope())return;
+    hrSummarySnapshots.set(panel,{scope:requested,snapshot});
+    out.innerHTML=hrSummaryResult(snapshot);
+  }catch(err){
+    if(panel.isConnected&&requested===scope())out.textContent=err.message||'월 집계 조회를 다시 시도해 주세요.';
+  }finally{button.disabled=false}
 });

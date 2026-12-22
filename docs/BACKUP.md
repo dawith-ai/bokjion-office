@@ -24,7 +24,9 @@ v0.13부터 `attachmentManifest`에는 상신된 문서의 첨부 목록(문서 
 | `exportedAt` | 내보낸 시각, UTC ISO 8601 |
 | `organization` | 현재 기관 한 곳의 `id`, `name`, `created_at` |
 | `counts` | 각 테이블의 행 수, 레코드가 없는 경우 0 |
-| `tables` | `members`, `invitations`, `documents`, `audit`, `projects`, `budget_lines`, `budget_changes`, `expenses`, `metrics`, `hr_requests`, `attendance`, `resolutions`, `journal`, `leave_allocations`, `attendance_corrections`, `overtime_modes`, `departments`, `member_departments`, `approval_templates`, `metric_reviews` |
+| `tables` | `members`, `invitations`, `documents`, `document_registrations`, `audit`, `projects`, `budget_lines`, `budget_changes`, `expenses`, `metrics`, `hr_requests`, `attendance`, `resolutions`, `journal`, `leave_allocations`, `attendance_corrections`, `overtime_modes`, `departments`, `member_departments`, `approval_templates`, `metric_reviews` |
+
+v0.14에서 문서번호 등록대장(`document_registrations`)이 추가되었습니다. 기존 v1 파일에 등록대장이 없어도 가져오기 미리보기는 가능합니다. 등록대장은 기관·한국 시간 연도별 순번을 보관하며, 이전 생성 문서는 최초 연결 활동 기록 또는 생성 시각을 근거로 소급 등록(`legacy`)합니다. 새로 상신한 문서는 실제 상신 시각을 기준으로 등록(`submitted`)합니다. 반려·회수 이후에도 번호를 유지하며, 임시저장 단계에는 번호를 배정하지 않습니다.
 
 행의 키는 데이터베이스 열 이름을 유지합니다. `approvers`, `plan`, `actual`은 원본 열에 저장된 JSON 문자열로 보존됩니다. 화면의 최근 조회 한도와 별개로 내보내기는 기관의 모든 해당 행을 포함합니다.
 
@@ -35,3 +37,7 @@ v0.13부터 `attachmentManifest`에는 상신된 문서의 첨부 목록(문서 
 3. **이관 파일 작성.** **예산·지출 → 기존 예산 일괄 가져오기**에서 내려받은 양식의 `사업코드`, `과목`, `재원`, `본예산` 헤더를 사용합니다. 본예산은 원 단위로 입력하고 같은 사업·과목·재원의 중복을 제거합니다.
 4. **확인 후 등록.** 대상 회계연도를 선택하고 최대 50행씩 미리봅니다. 오류를 수정하고 회계 담당자가 사업·과목·재원과 금액을 확인한 뒤 등록합니다. 후속 묶음에는 앞서 등록한 항목을 중복으로 넣지 않습니다.
 5. **대조 및 기록.** 이관 결과의 건수와 금액을 사업·과목·재원별로 원본에 대조합니다. 차이가 있으면 원인과 처리 결과를 기록합니다. 이관 범위는 신규 본예산 항목입니다. 기존 ERP의 예산 변경, 지출·결재, 실적, 근태 이력은 원본 및 관련 증빙과 함께 별도로 보관합니다.
+
+## 사업 목록 및 월별 실적 이관 (v0.14)
+
+**백업·이관 → 기존 ERP 사업·실적 이관**에서 회계연도와 유형을 선택하고 양식을 내려받습니다. 사업 목록을 신규 등록한 후 같은 연도·사업코드의 성과지표를 이관하세요. 지표별 단위와 1~12월 목표 및 실적을 0 이상의 정수로 입력합니다(빈칸은 0으로 직접 입력). 사업 담당자 ID를 비우면 선택한 기본 담당자로 등록됩니다. 한 묶음 최대 50행, 미리보기와 서버 재검증을 통과해야 전체 등록됩니다. 기존 행은 수정하지 않습니다. 실적 이관은 기존 결재 이력의 복원이 아니므로 원본 자료를 보관하십시오.

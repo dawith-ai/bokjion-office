@@ -101,3 +101,55 @@ assert.deepEqual({...((await read()).monthly[0])},{user_id:'worker',month:'2024-
 assert.deepEqual((await read('other')).monthly,[]);
 assert.deepEqual((await read('boss','b')).monthly,[]);
 console.log('PASS: leave reservations, correction snapshot and single application, overtime reporting, HR privacy');
+
+// Monthly close reports are evaluated from an authoritative, tenant-scoped DB
+// snapshot, even when old rows are outside the normal attendance dashboard.
+const march=async (id='worker',org='a')=>call(id,{action:'hr_month_summary',month:'2024-03'},200,org);
+let snap=await march(),row=snap.rows[0];
+assert.equal(snap.month,'2024-03');assert.ok(Date.parse(snap.generated_at)>0);
+assert.equal(snap.rows.length,1);assert.equal(row.user_id,'worker');
+assert.equal(row.recorded_days,1);assert.equal(row.complete_days,1);assert.equal(row.elapsed_minutes,600);
+assert.equal(row.leave_approved_minutes,60);assert.equal(row.leave_pending_minutes,60);assert.equal(row.leave_pending_count,1);
+assert.equal(row.correction_applied_count,2);assert.equal(row.correction_unapplied_count,1);assert.equal(row.correction_conflict_count,1);
+assert.equal(row.review_required,true);
+q("INSERT INTO attendance VALUES('a','worker','2024-03-29','2024-03-29T00:00:00Z',NULL)")();
+q("INSERT INTO attendance VALUES('a','worker','2024-03-30','2024-03-30T09:00:00Z','2024-03-30T00:00:00Z')")();
+q("INSERT INTO attendance VALUES('a','worker','2024-03-31','2024-03-31T14:50:00Z','2024-03-31T15:11:00Z')")(); // crosses KST midnight
+q("INSERT INTO attendance VALUES('b','worker','2024-03-01','2024-03-01T00:00:00Z','2024-03-01T01:00:00Z')")();
+sql.exec('BEGIN');
+try{
+  const insert=sql.prepare("INSERT INTO attendance VALUES('a','worker',?,'2025-01-01T00:00:00Z','2025-01-01T01:00:00Z')");
+  for(let i=0;i<1001;i++){const day=new Date(Date.UTC(2025,0,i+1)).toISOString().slice(0,10);insert.run(day)}
+  sql.exec('COMMIT');
+}catch(e){sql.exec('ROLLBACK');throw e}
+assert.equal((await call('worker',null)).modules.attendance.some(x=>x.work_date.startsWith('2024-03')),false);
+row=(await march()).rows[0];
+assert.equal(row.recorded_days,4);assert.equal(row.complete_days,2);assert.equal(row.open_days,1);
+assert.equal(row.invalid_days,1);assert.equal(row.elapsed_minutes,621);
+const allStaff=(await march('boss')).rows;
+assert.deepEqual(allStaff.map(x=>x.user_id),['boss','other','worker']);
+assert.equal(allStaff.find(x=>x.user_id==='other').recorded_days,0);
+const otherRows=(await march('other')).rows;
+assert.deepEqual(otherRows.map(x=>x.user_id),['other']);assert.equal(otherRows[0].leave_approved_minutes,0);
+const fromB=(await march('worker','b')).rows;
+assert.equal(fromB[0].elapsed_minutes,60);assert.equal(fromB[0].leave_approved_minutes,0);
+for(const [tenant,dept] of [['a','복지사업팀'],['b','다른 부서']]){
+  q("INSERT INTO departments(org_id,id,name,version) VALUES(?,'dept',?,1)",tenant,dept)();
+  q("INSERT INTO member_departments VALUES(?,'worker','dept')",tenant)();
+}
+assert.equal((await march()).rows[0].department,'복지사업팀');
+assert.equal((await march('worker','b')).rows[0].department,'다른 부서');
+
+const april=await call('worker',{action:'hr_month_summary',month:'2024-04',userId:'boss',org:'b'});
+assert.equal(april.rows.length,1);assert.equal(april.rows[0].user_id,'worker');
+assert.equal(april.rows[0].overtime_approved_minutes,60);assert.equal(april.rows[0].report_approved_minutes,120);
+assert.equal(april.rows[0].report_pending_count,1);assert.equal(april.rows[0].report_pending_minutes,60);
+assert.equal(april.rows[0].awaiting_report_count,1);assert.equal(april.rows[0].mode,'time_off');
+// A pending child removes the awaiting-report flag but isn't approved actual work.
+q("UPDATE hr_requests SET parent_id='h1' WHERE id='h2'")();
+const april2=await call('worker',{action:'hr_month_summary',month:'2024-04'});
+assert.equal(april2.rows[0].awaiting_report_count,0);assert.equal(april2.rows[0].report_approved_minutes,120);
+await call('worker',{action:'hr_month_summary',month:'2024-13'},400);
+await call('worker',{action:'hr_month_summary',month:'2101-01'},400);
+await call('worker',{action:'hr_month_summary',month:'2024-03'},403,'missing');
+console.log('PASS: authoritative monthly report, historical rows, overnight attendance, correction conflicts, and tenant/role scoping');

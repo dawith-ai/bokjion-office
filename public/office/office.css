@@ -56,3 +56,17 @@ body{line-height:1.65;letter-spacing:-.005em}h1{font-weight:650;letter-spacing:-
 .attachment-list{list-style:none;padding:0;margin:4px 0}.attachment-list li{display:flex;gap:10px;align-items:center;border-bottom:1px solid #e2e7e3;padding:9px 0;flex-wrap:wrap}.attachment-list a{flex:1;overflow-wrap:anywhere;color:#245c50;text-decoration:underline;text-underline-offset:3px}.attachment-list small{color:#586862}
 .doc-attachment-print{margin-top:28px;border-top:1px solid #d7ded8;padding-top:8px;font-size:13px}
 @media(max-width:700px){.attachment-picker{min-height:44px}.attachment-list a{min-width:130px}.composer-panel .actions{position:sticky;bottom:0;background:white;border-top:1px solid #d8dde2;padding:12px 0;z-index:2}}
+/* Work home: readable, task-focused lists rather than decorative cards. */
+.home-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.home-heading h2{font-size:24px;margin-bottom:3px}.home-heading p{margin:0}
+.home-task-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #d8dde2}
+.home-task{display:flex;align-items:flex-start;flex-direction:column;text-align:left;justify-content:space-between;gap:12px;border:0;border-right:1px solid #d8dde2;border-radius:0;padding:16px;min-height:95px}
+.home-task:last-child{border-right:0}.home-task:hover{background:#f6f8f7}.home-task span{font-size:14px;color:#45545c}.home-task strong{font-size:27px;line-height:1.15;font-variant-numeric:tabular-nums;color:#203f38}.home-task small{font-size:14px;margin-left:4px;font-weight:400}
+.home-columns{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;align-items:start}
+.home-columns .panel{min-width:0}
+.home-attendance{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 18px}.home-attendance>div{font-size:14px;color:#52615c}.home-attendance strong{display:block;color:#273b35;font-size:17px}
+.home-followup{margin:20px 0 5px}.home-shortcuts{display:flex;flex-wrap:wrap;gap:10px}.home-shortcuts button{text-align:left}
+.history-note{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 10px;background:#f5f6f7;margin:7px 0 0}
+.doc-tabs{margin:8px 0 16px}.doc-tabs button{min-height:44px}label[hidden]{display:none!important}
+[data-migration-result]{margin-top:16px}
+@media(max-width:700px){.home-task-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-task:nth-child(2){border-right:0}.home-task:nth-child(-n+2){border-bottom:1px solid #d8dde2}.home-task{padding:12px;min-height:83px}.home-task strong{font-size:23px}.home-columns{grid-template-columns:1fr;gap:0}.home-shortcuts{display:grid;grid-template-columns:1fr 1fr}.home-shortcuts button{font-size:14px}.home-heading h2{font-size:21px}}

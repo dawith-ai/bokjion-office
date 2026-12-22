@@ -90,7 +90,7 @@ function renderAccounting(box){
 }
 
 function accDownload(entries){
-  const rows=[['거래일','결의서 번호','제목','사업','재원','거래처','차변','차변액','대변','대변액','기록자'],
+  const rows=[['거래일','결의서 내부 ID','제목','사업','재원','거래처','차변','차변액','대변','대변액','기록자'],
     ...entries.map(x=>[x.entry_date,x.doc_id,x.title,pName(x.project_id),x.fund,x.party,x.debit,x.amount,x.credit,x.amount,name(x.actor_id)])];
   const quote=v=>'"'+String(v).replace(/^(?=\s*[=+@-])/,"'").replaceAll('"','""')+'"';
   const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));

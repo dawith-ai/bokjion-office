@@ -36,6 +36,13 @@
       "when": 1797894600171,
       "tag": "0004_fixed_mentor",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797940046639,
+      "tag": "0005_legal_aaron_stack",
+      "breakpoints": true
     }
   ]
 }
