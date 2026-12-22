@@ -1,0 +1,16 @@
+services:
+  office:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - welfare-data:/app/data
+    environment:
+      WELFARE_PUBLIC_ORIGIN: "${WELFARE_PUBLIC_ORIGIN:-}"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  welfare-data:

@@ -25,13 +25,17 @@ export function transaction(sqlite, callback, begin = 'BEGIN IMMEDIATE') {
   }
 }
 
-function migrate(sqlite) {
+export function migrationFiles() {
   const files = readdirSync(migrationsRoot)
     .filter(name => /^\d{4}_.+\.sql$/.test(name))
     .sort()
     .map(name => ['office/' + name, new URL(name, migrationsRoot)]);
   files.push(['selfhost/001-auth.sql', authMigration]);
+  return files;
+}
 
+function migrate(sqlite) {
+  const files = migrationFiles();
   transaction(sqlite, () => {
     sqlite.exec('CREATE TABLE IF NOT EXISTS selfhost_migrations (name TEXT PRIMARY KEY, checksum TEXT NOT NULL)');
     const read = sqlite.prepare('SELECT checksum FROM selfhost_migrations WHERE name=?');

@@ -33,6 +33,11 @@ function hrSummaryUI(admin) {
     '<div data-hrsummary-result aria-live="polite"><p class="muted">월 집계 조회 후 CSV를 내려받을 수 있습니다. 내려받은 인사 자료는 접근 권한과 보존 기준에 따라 안전하게 관리해 주세요.</p></div></section>';
 }
 function hrSummaryResult(snapshot){
+  const closure=snapshot.closure||{status:'open',version:0};
+  const locked=closure.status==='closed';
+  const current=new Date(Date.now()+32400000).toISOString().slice(0,7);
+  const controls=data.role==='admin'&&snapshot.month<current?'<div class="row"><label>마감·재개 사유<input maxlength="500" data-hrclose-reason required placeholder="처리 사유를 적어 주세요"></label><button type="button" data-hrclose="'+(locked?'hr_month_reopen':'hr_month_close')+'" '+(!locked&&snapshot.rows.some(r=>r.review_required)?'disabled':'')+'>'+ (locked?'마감 재개':'월 마감 확정')+'</button></div>':'';
+  const closeStatus='<div class="notice"><strong>'+(locked?'마감 완료':'마감 전')+'</strong>'+(closure.changed_at?' · '+esc(date(closure.changed_at)):'')+(closure.reason?' · '+esc(closure.reason):'')+'<p>지난 달만 마감할 수 있습니다. 미처리 근태·결재·결과보고가 없어야 합니다. 확정 후 기록 변경은 재개해야 가능합니다. 급여 확정은 별도입니다.</p>'+controls+'</div>';
   const lines=snapshot.rows.map(r=>[
     esc(r.name)+'<br><small class="muted">'+esc(r.department||'미배정')+'</small>',
     '기록 '+fmt(r.recorded_days)+'일<br>완료 '+fmt(r.complete_days)+' · 미퇴근 '+fmt(r.open_days)+' · 오류 '+fmt(r.invalid_days),
@@ -45,10 +50,10 @@ function hrSummaryResult(snapshot){
       (r.correction_conflict_count?'<br>원본 변경·시간 겹침 '+fmt(r.correction_conflict_count)+'건':''),
     esc(hrSummaryModes[r.mode]||'미지정'),esc(hrSummaryFlag(r))
   ]);
-  return '<div class="row"><p class="muted">조회 기준 '+esc(date(snapshot.generated_at))+' · '+fmt(snapshot.rows.length)+'명</p>'+
+  return closeStatus+'<div class="row"><p class="muted">조회 기준 '+esc(date(snapshot.generated_at))+' · '+fmt(snapshot.rows.length)+'명</p>'+
     '<button type="button" data-hrsummary-export>월 집계 CSV 저장</button></div>'+
     table(['직원','출퇴근 기록','체류 합계','휴가','초과근무 신청·결과','미보고','정정','보상 방식','점검'],lines)+
-    '<p class="muted">시작일 기준으로 합산하며, 승인된 초과근무 결과만 실제 시간으로 집계합니다. 미보고에는 미래 근무의 승인된 신청도 포함될 수 있습니다. 정정은 승인 후 실제 반영된 기록만 체류 시간에 포함됩니다. 미기록 일수나 체류 시간만으로 결근·근로시간·수당을 판정할 수 없습니다. 점검 상태는 마감 확정이나 급여 계산을 의미하지 않습니다.</p>';
+    '<p class="muted">시작일 기준으로 합산하며, 승인된 초과근무 결과만 실제 시간으로 집계합니다. 미보고에는 미래 근무의 승인된 신청도 포함될 수 있습니다. 정정은 승인 후 실제 반영된 기록만 체류 시간에 포함됩니다. 미기록 일수나 체류 시간만으로 결근·근로시간·수당을 판정할 수 없습니다. 점검 상태는 급여 계산이나 법정 근로시간 확정을 의미하지 않습니다.</p>';
 }
 
 function renderHrAdvanced(box) {
@@ -141,4 +146,23 @@ document.addEventListener('click',async e=>{
   }catch(err){
     if(panel.isConnected&&requested===scope())out.textContent=err.message||'월 집계 조회를 다시 시도해 주세요.';
   }finally{button.disabled=false}
+});
+
+document.addEventListener('click',async e=>{
+ const button=e.target.closest('button[data-hrclose]');if(!button||busy)return;
+ const panel=button.closest('[data-hrsummary-panel]'),stored=hrSummarySnapshots.get(panel);
+ const reason=panel?.querySelector('[data-hrclose-reason]')?.value.trim();
+ if(!stored||stored.scope!==JSON.stringify([org,hrMonth,data.user.id,data.role])||data.role!=='admin')return;
+ if(!reason){say('마감·재개 사유를 입력해 주세요.');return}
+ if(!confirm(button.dataset.hrclose==='hr_month_close'?'이달 근태 기록을 마감하고 변경을 제한할까요?':'근태 마감을 재개하고 기록 변경을 허용할까요?'))return;
+ busy=true;button.disabled=true;
+ try{
+  await api({action:button.dataset.hrclose,month:stored.snapshot.month,version:stored.snapshot.closure.version,reason});
+  const snapshot=await api({action:'hr_month_summary',month:stored.snapshot.month});
+  if(panel.isConnected&&stored.scope===JSON.stringify([org,hrMonth,data.user.id,data.role])){
+    hrSummarySnapshots.set(panel,{scope:stored.scope,snapshot});
+    panel.querySelector('[data-hrsummary-result]').innerHTML=hrSummaryResult(snapshot);
+  }
+  say('근태 마감 상태를 변경했습니다.');
+ }catch(err){say(err.message)}finally{busy=false;button.disabled=false}
 });

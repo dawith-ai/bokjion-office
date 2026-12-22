@@ -163,3 +163,24 @@ test('timeline caps recent visible documents and uses D1-safe query chunks',asyn
   assert.ok(!result.some(d=>d.id==='d204'));
   db.close();
 });
+
+test('server document search finds older records with paging and detaches unauthorized detail',async()=>{
+ const db=new DatabaseSync(':memory:');load(db,files);
+ db.exec("INSERT INTO organizations VALUES('a','기관','2024'),('b','다른 기관','2024'); INSERT INTO members VALUES('a','writer','w@test.local','김복지','staff'),('a','reviewer','r@test.local','팀장','manager')");
+ const insert=db.prepare('INSERT INTO documents VALUES(?,?,?,?,?,?,?,?,?,?,?,?)');
+ for(let i=0;i<205;i++)insert.run('d'+String(i).padStart(3,'0'),'a','writer',i===204?'오래된 문서':'기안','일반 기안','본문','pending','["reviewer"]',0,1,oldTime,oldTime);
+ insert.run('private','b','writer','오래된 문서','일반 기안','본문','pending','["reviewer"]',0,1,oldTime,oldTime);
+ const {registryAction,registryCounts}=await import('../lib/document-registry.mjs');
+ const ctx={org:'a',user:{id:'writer'},m:{role:'staff'},one:async(s,...a)=>db.prepare(s).get(...a),all:async(s,...a)=>db.prepare(s).all(...a),result:Response.json,required:v=>v,fail:(status,message)=>{throw Object.assign(Error(message),{status})}};
+ const search=async b=>await (await registryAction({action:'document_search',...b},ctx)).json();
+ assert.equal((await registryCounts(ctx)).total,205);
+ assert.equal((await search({page:1})).hasMore,true);
+ assert.equal((await search({page:5})).rows.length,5);
+ assert.equal((await search({query:'오래된'})).rows[0].id,'d204');
+ assert.equal((await search({query:'김복지',scope:'mine'})).rows.length,50);
+ assert.equal((await search({scope:'pending'})).rows.length,0);
+ assert.equal((await (await registryAction({action:'document_detail',id:'d204'},ctx)).json()).document.id,'d204');
+ await assert.rejects(registryAction({action:'document_detail',id:'private'},ctx),{status:404});
+ await assert.rejects(registryAction({action:'document_detail',id:'d204'},{...ctx,user:{id:'unrelated'}}),{status:404});
+ db.close();
+});

@@ -1,11 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { emitKeypressEvents } from 'node:readline';
 import { createAccount, resetPassword } from './auth.mjs';
-import { openDatabase } from './database.mjs';
+import { databasePath, openDatabase } from './database.mjs';
+import { createRecoveryBackup, restoreRecoveryBackup, verifyRecoveryFile } from './recovery.mjs';
 
 const usage = `Usage:
   node selfhost/cli.mjs create-user EMAIL "DISPLAY NAME"
   node selfhost/cli.mjs reset-password EMAIL
+  node selfhost/cli.mjs backup NEW_BACKUP_FILE
+  node selfhost/cli.mjs verify-backup BACKUP_FILE
+  node selfhost/cli.mjs restore BACKUP_FILE NEW_DATABASE_FILE
 
 Passwords are read from the terminal with echo disabled, or from standard input.
 Use WELFARE_DB to select the same database as the server.`;
@@ -45,17 +49,28 @@ if (command === '--help' || !command) {
 } else {
   let sqlite;
   try {
-    if (!email || extra.length || !(command === 'create-user' && name || command === 'reset-password' && name === undefined)) {
-      throw new Error(usage);
-    }
-    const password = await readPassword();
-    sqlite = openDatabase();
-    if (command === 'create-user') {
-      const account = await createAccount(sqlite, email, name, password);
-      console.log('Created local account: ' + account.email);
+    if (command === 'backup' && email && name === undefined && !extra.length) {
+      const report = await createRecoveryBackup(databasePath(), email);
+      console.log('Verified backup: ' + report.path);
+    } else if (command === 'verify-backup' && email && name === undefined && !extra.length) {
+      const report = verifyRecoveryFile(email);
+      console.log('Backup verified; known migrations: ' + report.migrationCount + (report.current ? ' (current).' : ' (older version).'));
+    } else if (command === 'restore' && email && name && !extra.length) {
+      const report = await restoreRecoveryBackup(email, name);
+      console.log('Restored to new path; existing database untouched; sessions revoked: ' + report.path);
     } else {
-      await resetPassword(sqlite, email, password);
-      console.log('Password reset and existing sessions revoked.');
+      if (!email || extra.length || !(command === 'create-user' && name || command === 'reset-password' && name === undefined)) {
+        throw new Error(usage);
+      }
+      const password = await readPassword();
+      sqlite = openDatabase();
+      if (command === 'create-user') {
+        const account = await createAccount(sqlite, email, name, password);
+        console.log('Created local account: ' + account.email);
+      } else {
+        await resetPassword(sqlite, email, password);
+        console.log('Password reset and existing sessions revoked.');
+      }
     }
   } catch (error) {
     console.error(error.message);

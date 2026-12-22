@@ -48,3 +48,9 @@ yarn-error.log*
 /data/
 
 /demo-dist/
+
+/backups/
+/recovery/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

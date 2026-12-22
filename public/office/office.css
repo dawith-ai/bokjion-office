@@ -70,3 +70,9 @@ body{line-height:1.65;letter-spacing:-.005em}h1{font-weight:650;letter-spacing:-
 .doc-tabs{margin:8px 0 16px}.doc-tabs button{min-height:44px}label[hidden]{display:none!important}
 [data-migration-result]{margin-top:16px}
 @media(max-width:700px){.home-task-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-task:nth-child(2){border-right:0}.home-task:nth-child(-n+2){border-bottom:1px solid #d8dde2}.home-task{padding:12px;min-height:83px}.home-task strong{font-size:23px}.home-columns{grid-template-columns:1fr;gap:0}.home-shortcuts{display:grid;grid-template-columns:1fr 1fr}.home-shortcuts button{font-size:14px}.home-heading h2{font-size:21px}}
+
+/* Accessible institution-specific form builder controls */
+.workform fieldset{min-width:0;border:1px solid #dce4e1;padding:12px;margin:12px 0;border-radius:6px}
+.workform label input[type=checkbox]{display:inline-block;width:18px;height:18px;min-height:0;margin:0 6px 0 0;vertical-align:middle;padding:0}
+.workform [data-template-fields] .actions{align-items:center}.workform [data-template-fields] .actions label{margin:0}
+[data-hrsummary-result] .notice .row{align-items:flex-end;flex-wrap:wrap}[data-hrsummary-result] .notice label{flex:1;min-width:180px}

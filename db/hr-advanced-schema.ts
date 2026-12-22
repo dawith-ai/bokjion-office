@@ -29,3 +29,9 @@ export const overtimeModes = sqliteTable("overtime_modes", {
   mode: text("mode").notNull(),
   version: integer("version").notNull(),
 }, t => [primaryKey({ columns: [t.orgId, t.userId, t.month] })]);
+
+export const hrMonthClosures=sqliteTable("hr_month_closures",{
+  orgId:text("org_id").notNull(),month:text("month").notNull(),
+  status:text("status",{enum:["closed","open"]}).notNull(),version:integer("version").notNull(),
+  actorId:text("actor_id").notNull(),changedAt:text("changed_at").notNull(),reason:text("reason").notNull(),
+},t=>[primaryKey({columns:[t.orgId,t.month]})]);

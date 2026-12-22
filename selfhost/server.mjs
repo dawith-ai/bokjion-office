@@ -143,8 +143,9 @@ function getPublicOrigin(value) {
   return url;
 }
 
-export async function startServer({ port = 8080, path = databasePath(), publicOrigin } = {}) {
+export async function startServer({ port = 8080, path = databasePath(), publicOrigin, bindHost = loopback } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('WELFARE_PORT must be an integer from 0 to 65535.');
+  if (![loopback,'0.0.0.0'].includes(bindHost)) throw new Error('WELFARE_BIND must be 127.0.0.1 or 0.0.0.0.');
   let site = getPublicOrigin(publicOrigin);
   const secure = Boolean(site);
   const sqlite = openDatabase(path);
@@ -220,7 +221,7 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
   try {
     await new Promise((resolveListen, rejectListen) => {
       server.once('error', rejectListen);
-      server.listen(port, loopback, resolveListen);
+      server.listen(port, bindHost, resolveListen);
     });
     if (!site) site = new URL(`http://${loopback}:${server.address().port}`);
     server.on('close', () => sqlite.close());
@@ -236,8 +237,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const { url, port, server } = await startServer({
       port: process.env.WELFARE_PORT === undefined ? 8080 : Number(process.env.WELFARE_PORT),
       publicOrigin: process.env.WELFARE_PUBLIC_ORIGIN,
+      bindHost: process.env.WELFARE_BIND || loopback,
     });
-    console.log(`복지온: ${url}/ (HTTP listener ${loopback}:${port})`);
+    console.log(`복지온: ${url}/ (HTTP listener ${process.env.WELFARE_BIND || loopback}:${port})`);
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close());
   } catch (error) {
     console.error(error.message);

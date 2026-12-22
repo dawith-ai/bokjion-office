@@ -44,7 +44,7 @@ sqlite.exec("ALTER TABLE members ADD COLUMN session_token TEXT DEFAULT 'not-for-
 const insertAudit = sqlite.prepare('INSERT INTO audit VALUES (?,?,?,?,?,?,?)');
 for (let i = 0; i < 110; i++) insertAudit.run('row-' + i, 'org', 'admin', null, 'created', '', time);
 
-const q = (sql, ...args) => ({ sql, args });
+const q = (sql, ...args) => ({ sql, args, all:async()=>({results:query({sql,args})}) });
 const query = ({ sql, args }) => {
   assert.match(sql, /^SELECT /);
   return sqlite.prepare(sql).all(...args);
@@ -60,19 +60,23 @@ const context = {
   result: Response.json,
 };
 assert.equal(await backupAction({ action: 'other' }, context), null);
-for (const action of ['backup_export', 'backup_preview']) {
+for (const action of ['backup_export', 'backup_preview','backup_attachment_page']) {
   for (const role of ['staff', 'finance', 'manager']) {
     await assert.rejects(backupAction({ action }, { ...context, m: { role } }), { status: 403 });
   }
 }
 const backup = await (await backupAction({ action: 'backup_export' }, context)).json();
 assert.equal(backup.formatVersion, 1);
+const originals=await (await backupAction({action:'backup_attachment_page'},context)).json();
+assert.equal(originals.files.length,1);assert.equal(originals.files[0].content,'YQ==');
+assert.equal(originals.hasMore,false);
+assert.equal((await (await backupAction({action:'backup_attachment_page',cursor:originals.nextCursor},context)).json()).files.length,0);
 assert.equal(backup.attachmentContentsIncluded, false);
 assert.deepEqual(backup.attachmentManifest, [{id:'attachment',doc_id:'doc',filename:'공개첨부.txt',size:1,mime:'text/plain',created_at:time}]);
 assert.doesNotMatch(JSON.stringify(backup), /YQ==|Yg==|비공개첨부/);
 assert.equal(backup.organization.id, 'org');
 const expectedCounts = { members: 1, invitations: 1, documents: 1, document_registrations: 1, audit: 111, projects: 1, budget_lines: 1, budget_changes: 1, expenses: 1, metrics: 1, hr_requests: 1, attendance: 1, resolutions: 1, journal: 1, leave_allocations: 1,
-  attendance_corrections: 1, overtime_modes: 1, departments: 1, member_departments: 1, approval_templates: 1, metric_reviews: 1 };
+  attendance_corrections: 1, overtime_modes: 1, hr_month_closures: 0, departments: 1, member_departments: 1, approval_templates: 1, metric_reviews: 1 };
 assert.deepEqual(backup.counts, expectedCounts);
 assert.deepEqual(Object.fromEntries(Object.entries(backup.tables).map(([key, rows]) => [key, rows.length])), expectedCounts);
 assert.ok(Object.values(backup.tables).flat().every(row => row.org_id === 'org'));
@@ -124,9 +128,12 @@ assert.equal((await processOffice(request({ action: 'backup_export' }, 'https://
 assert.equal((await processOffice(request({ action: 'backup_export' }), adapter, { id: 'other', email: 'other@test.com' })).status, 403);
 assert.equal((await processOffice(request({ ...summary, payload: 'x'.repeat(50000) }), adapter, admin)).status, 413);
 
-const browser = createContext({ manifest: backup, schema: preview.schema });
+const browser = createContext({ manifest: backup, schema: preview.schema, document:{addEventListener(){}},TextEncoder,atob,originals });
 runInContext(readFileSync(new URL('../public/office/backup.js', import.meta.url), 'utf8'), browser);
 runInContext('backupInspectRows(manifest, schema)', browser);
+const zip=Buffer.from(runInContext('archiveZip(originals)',browser));
+assert.equal(zip.readUInt32LE(0),0x04034b50);assert.equal(zip.readUInt32LE(14),0xe8b7be43);assert.equal(zip.readUInt32LE(18),1);assert.equal(zip[30+zip.readUInt16LE(26)],97);
+assert.equal(zip.readUInt32LE(zip.length-22),0x06054b50);assert.equal(zip.readUInt16LE(zip.length-12),2);
 for (const code of [
   'manifest.tables.documents[0].org_id = "other"',
   'manifest.tables.expenses[0].amount = "100"',

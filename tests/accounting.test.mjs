@@ -101,3 +101,70 @@ assert.match(box.innerHTML,/<strong>5,000원<\/strong>/);
 assert.doesNotMatch(box.innerHTML,/<strong>3,000원<\/strong>/);
 assert.match(box.innerHTML,/income_resolve/);
 console.log('PASS: journal year and date filters');
+
+// Fiscal period reports use posted journals, not the 200-document window.
+const report={action:'accounting_report',year:2024,month:0,projectId};
+const annual=await call('fin',org,report);
+assert.equal(annual.total.income,'5000');
+assert.equal(annual.total.expense,'3000');
+assert.equal(annual.total.net,'2000');
+assert.equal(annual.total.debit,'8000');
+assert.equal(annual.total.credit,'8000');
+assert.equal(annual.months.length,12);
+assert.equal(annual.legacy.amount,'3000');
+assert.equal(annual.legacy.count,1);
+assert.equal(annual.ledger.length,2);
+assert.match(annual.ledger[0].registration_number,/^\d{4}-\d{6}$/);
+assert.deepEqual(annual.groups.map(g=>g.count),[1,1]);
+const bank=annual.accounts.find(x=>x.account==='보통예금');
+assert.deepEqual(bank,{account:'보통예금',debit:'5000',credit:'3000',netDebit:'2000'});
+const feb=await call('owner',org,{...report,month:2});
+assert.equal(feb.end,'2024-02-29');
+assert.equal(feb.total.count,0);
+assert.equal(feb.legacy.count,0);
+const april=await call('owner',org,{...report,month:4});
+assert.equal(april.total.income,'5000');
+assert.equal(april.total.expense,'0');
+assert.equal(april.months.length,1);
+await call('review',org,report,403);
+await call('staff',org,report,403);
+await call('other',other,report,404);
+assert.equal((await call('other',other,{...report,projectId:''})).total.count,0);
+await call('owner',org,{...report,month:13},400);
+await call('owner',org,{...report,year:'2024'},400);
+await call('owner',org,{...report,month:1.5},400);
+await call('owner',org,{...report,year:2025},404);
+assert.match(box.innerHTML,/수입·지출 보고서/);
+assert.match(box.innerHTML,/data-acc-report-result/);
+
+const bulkProject=(await call('owner',org,{action:'project_create',year:2024,code:'BULK',name:'많은 기록',owner:'staff'},201)).id;
+const foreignProject=(await call('other',other,{action:'project_create',year:2024,code:'FOR',name:'다른 기관',owner:'other'},201)).id;
+function insertJournal(o,p,i,actor){
+  const doc='bulk-'+o+'-'+i, receipt='r-'+i, t='2024-04-30T14:00:00.000Z';
+  sqlite.prepare('INSERT INTO documents(id,org_id,author_id,title,kind,body,status,approvers,step,version,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(doc,o,actor,'=1+1','수입 결의','원본','approved','["review"]',1,1,t,t);
+  sqlite.prepare('INSERT INTO resolutions(doc_id,org_id,project_id,expense_id,receipt_ref,planned_date,party,account,fund,amount) VALUES(?,?,?,?,?,?,?,?,?,?)').run(doc,o,p,null,receipt,'2024-04-30','거래처','수입','재원',999999999999);
+  sqlite.prepare('INSERT INTO journal(doc_id,org_id,expense_id,receipt_ref,entry_date,debit,credit,amount,actor_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').run(doc,o,null,receipt,'2024-04-30','보통예금','수입',999999999999,actor,t);
+}
+for(let i=0;i<205;i++)insertJournal(org,bulkProject,i,'fin');
+insertJournal(other,foreignProject,0,'other');
+const bulk=await call('fin',org,{...report,projectId:bulkProject,month:4});
+assert.equal(bulk.ledger.length,205);
+assert.equal(bulk.total.income,'204999999999795');
+assert.equal(bulk.groups[0].income,bulk.total.income);
+assert.equal(bulk.months[0].income,bulk.total.income);
+assert.equal((await call('fin',org,{...report,projectId:'',month:4})).total.count,206);
+assert.equal((await call('other',other,{...report,projectId:''})).total.count,1);
+const csv=runInNewContext(scripts+'\naccReportCsv(snapshot,"ledger")',{
+ snapshot:bulk,document:{addEventListener(){}}
+});
+assert.equal(csv.charCodeAt(0),0xfeff);
+assert.equal(csv.split('\r\n').length,206);
+assert.match(csv,/"'=1\+1"/);
+assert.match(csv,/"999999999999"/);
+const rendered={innerHTML:'',querySelectorAll(){return []}};
+runInNewContext(scripts+'\naccReportSnapshots.set(target,{snapshot,page:0});accRenderReport(target)',{
+ snapshot:bulk,target:rendered,document:{addEventListener(){}},esc:String,date:String,data:{documents:[]}
+});
+assert.match(rendered.innerHTML,/1–100 \/ 205건/);
+assert.match(rendered.innerHTML,/data-acc-report-page="1"/);
+console.log('PASS: exact fiscal period reports, project and role scope, legacy exclusions, 205 journals, grouped/account totals and CSV');

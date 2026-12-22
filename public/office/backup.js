@@ -5,7 +5,7 @@ const backupLabels = {
   resolutions: '회계 결의서', journal: '분개 기록', leave_allocations: '연차 부여',
   attendance_corrections: '출퇴근 정정', overtime_modes: '월별 초과근무 처리 방식',
   departments: '부서', member_departments: '직원 부서 배정', approval_templates: '결재 양식',
-  metric_reviews: '성과 검토 기록', document_registrations: '문서번호 등록대장',
+  hr_month_closures: '근태 월 마감', metric_reviews: '성과 검토 기록', document_registrations: '문서번호 등록대장',
 };
 
 function renderBackup(box) {
@@ -13,10 +13,17 @@ function renderBackup(box) {
     <section class="panel">
       <h2>기관 백업</h2>
       <p class="notice">백업 파일에는 직원 이름·이메일, 결재 본문, 근태 기록 등 개인정보가 포함될 수 있습니다. 지정된 저장소에 암호화해 보관하고, 접근 권한을 제한하세요.</p>
-      <p>현재 기관의 업무 데이터를 JSON 파일로 다운로드합니다. 기관 관리자만 사용할 수 있습니다. 상신된 첨부파일의 목록만 포함되며, 실제 파일은 문서에서 별도로 다운로드해 보관해야 합니다. 개인 임시저장 문서와 첨부파일은 포함하지 않습니다.</p>
+      <p>현재 기관의 업무 데이터를 JSON 파일로 다운로드합니다. 기관 관리자만 사용할 수 있습니다. 상신된 첨부파일의 목록만 포함되며, 아래 별도 원본 보관 기능으로 파일 내용을 내려받을 수 있습니다. 개인 임시저장 문서와 첨부파일은 포함하지 않습니다.</p>
       <form data-action="backup_export">
         <button class="primary" type="submit">기관 백업 다운로드</button>
       </form>
+    </section>
+    <section class="panel" data-attachment-archive>
+      <h2>상신 문서 첨부 원본 보관</h2>
+      <p>원본 파일과 문서 연결정보를 5개씩 ZIP 파일에 보관합니다. 작성 중인 개인 임시 문서는 제외합니다. 기관 백업 JSON과 함께 보관하세요. 내려받은 파일에는 민감한 정보가 포함될 수 있습니다.</p>
+      <button type="button" data-archive-next>첨부 원본 다운로드</button>
+      <button type="button" data-archive-reset>처음부터</button>
+      <p data-archive-msg class="muted" aria-live="polite"></p>
     </section>
     <section class="panel">
       <h2>백업 파일 검사</h2>
@@ -61,7 +68,7 @@ function backupInspectRows(manifest, schema) {
   }
   for (const [name, columns] of Object.entries(schema.tables)) {
     const rows = manifest.tables[name];
-    if(name==='document_registrations'&&rows===undefined)continue;
+    if(['document_registrations','hr_month_closures'].includes(name)&&rows===undefined)continue;
     const invalid = rows.findIndex(row => !backupRowMatches(row, columns) || row.org_id !== manifest.organization.id);
     if (invalid !== -1) {
       throw new Error((backupLabels[name] || name) + ' ' + (invalid + 1) + '번째 행의 필드 또는 기관 ID를 확인해 주세요.');
@@ -118,7 +125,7 @@ async function backupRun(actionName, form) {
     if (manifest.organization.id !== activeOrg) {
       throw new Error('현재 업무공간과 백업 파일의 기관이 일치하지 않습니다.');
     }
-    const names = Object.keys(backupLabels).filter(name=>name!=='document_registrations'||Object.hasOwn(manifest.tables,name));
+    const names = Object.keys(backupLabels).filter(name=>!['document_registrations','hr_month_closures'].includes(name)||Object.hasOwn(manifest.tables,name));
     if (Object.keys(manifest.tables).length !== names.length || Object.keys(manifest.counts).length !== names.length
       || names.some(name => !Object.hasOwn(manifest.tables, name) || !Object.hasOwn(manifest.counts, name)
         || !Array.isArray(manifest.tables[name]) || manifest.counts[name] !== manifest.tables[name].length)) {
@@ -154,4 +161,42 @@ function backupSubmit(b, form) {
   if (b.action !== 'backup_export' && b.action !== 'backup_preview') return false;
   if (data.role === 'admin') void backupRun(b.action, form);
   return true;
+}
+
+const archivePages=new WeakMap();
+document.addEventListener('click',async e=>{
+ const button=e.target.closest('button[data-archive-next],button[data-archive-reset]');
+ if(!button||busy||data.role!=='admin')return;
+ const panel=button.closest('[data-attachment-archive]'),msg=panel.querySelector('[data-archive-msg]'),next=panel.querySelector('[data-archive-next]');
+ if(button.hasAttribute('data-archive-reset')){archivePages.delete(panel);next.disabled=false;next.textContent='첨부 원본 다운로드';msg.textContent='첫 묶음부터 다시 시작합니다.';return}
+ const state=archivePages.get(panel)||{cursor:'',page:0,count:0};const activeOrg=org;
+ busy=true;next.disabled=true;
+ try{
+  const r=await api({action:'backup_attachment_page',cursor:state.cursor});
+  if(org!==activeOrg||!panel.isConnected)return;
+  if(r.files.length){
+    const blob=new Blob([archiveZip(r)],{type:'application/zip'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download='복지온_첨부원본_'+r.exportedAt.replace(/[^0-9]/g,'')+'_'+String(state.page+1).padStart(3,'0')+'.zip';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    archivePages.set(panel,{cursor:r.nextCursor,page:state.page+1,count:state.count+r.files.length});
+  }
+  msg.textContent='이번 묶음 '+r.files.length+'개 · 누적 '+(state.count+r.files.length)+'개 다운로드 요청. '+(r.hasMore?'다음 묶음을 다운로드하세요.':'마지막 묶음입니다. 저장 파일을 확인해 주세요.');
+  next.disabled=!r.hasMore;next.textContent=r.hasMore?'다음 5개 다운로드':'첨부 원본 다운로드';
+ }catch(err){msg.textContent=err.message;next.disabled=false}finally{busy=false}
+});
+
+// ZIP store (no compression): bounded batches, original bytes and index JSON.
+function archiveZip(page){
+ const encode=new TextEncoder(),entries=[],crc32=bytes=>{let crc=0xffffffff;for(const b of bytes){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}return (crc^0xffffffff)>>>0};
+ const manifest={...page,files:page.files.map(({content,...file},i)=>{const path='files/'+String(i+1).padStart(2,'0')+'_'+file.filename.replace(/[\\/\x00-\x1f]/g,'_');const bytes=Uint8Array.from(atob(content),c=>c.charCodeAt(0));if(bytes.length!==file.size)throw Error('첨부파일 크기가 일치하지 않습니다.');entries.push({path,bytes});return {...file,path}})};
+ entries.push({path:'manifest.json',bytes:encode.encode(JSON.stringify(manifest,null,2))});
+ const chunks=[],central=[];let offset=0,csize=0;
+ for(const entry of entries){
+  const name=encode.encode(entry.path),bytes=entry.bytes,crc=crc32(bytes);
+  const header=new Uint8Array(30+name.length),h=new DataView(header.buffer);
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,bytes.length,true);h.setUint32(22,bytes.length,true);h.setUint16(26,name.length,true);header.set(name,30);
+  const cd=new Uint8Array(46+name.length),d=new DataView(cd.buffer);d.setUint32(0,0x02014b50,true);d.setUint16(4,20,true);d.setUint16(6,20,true);d.setUint16(8,0x800,true);d.setUint16(14,0x21,true);d.setUint32(16,crc,true);d.setUint32(20,bytes.length,true);d.setUint32(24,bytes.length,true);d.setUint16(28,name.length,true);d.setUint32(42,offset,true);cd.set(name,46);
+  chunks.push(header,bytes);central.push(cd);offset+=header.length+bytes.length;csize+=cd.length;
+ }
+ const eocd=new Uint8Array(22),e=new DataView(eocd.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(8,entries.length,true);e.setUint16(10,entries.length,true);e.setUint32(12,csize,true);e.setUint32(16,offset,true);
+ const result=new Uint8Array(offset+csize+22);let pos=0;for(const part of [...chunks,...central,eocd]){result.set(part,pos);pos+=part.length}return result;
 }

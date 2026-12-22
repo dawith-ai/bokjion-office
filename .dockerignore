@@ -1,0 +1,10 @@
+**
+!lib/
+!lib/**
+!public/
+!public/**
+!selfhost/
+!selfhost/**
+!drizzle/
+!drizzle/**
+!Dockerfile
