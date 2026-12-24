@@ -3,7 +3,7 @@ function adminSettingsOption(value, label, selected) {
 }
 
 function adminApproverRow(approverId, index) {
-  const candidates = data.members.filter(member => member.role !== 'staff');
+  const candidates = data.members.filter(member => ['admin', 'manager', 'finance'].includes(member.role));
   const options = adminSettingsOption('', '직원 선택', !approverId) + candidates.map(member =>
     adminSettingsOption(member.user_id, `${member.name} · ${roles[member.role]}`, member.user_id === approverId),
   ).join('');
@@ -43,7 +43,7 @@ function adminTemplateFields(template) {
     <button type="button" data-field-add ${fields.length>=12?'disabled':''}>입력 항목 추가</button>
   </section>
   <section><h3>작성 가능 대상</h3><p class="muted">역할을 선택하지 않으면 모든 역할이 작성할 수 있습니다. 특정 부서만 허용할 수도 있습니다.</p>
-    <div class="actions">${Object.entries(roles).map(([id,label])=>`<label><input type="checkbox" data-template-role value="${esc(id)}"${allowed.includes(id)?' checked':''}> ${esc(label)}</label>`).join('')}</div>
+    <div class="actions">${Object.entries(roles).filter(([id])=>id!=='retired').map(([id,label])=>`<label><input type="checkbox" data-template-role value="${esc(id)}"${allowed.includes(id)?' checked':''}> ${esc(label)}</label>`).join('')}</div>
     <label>작성 가능 부서<select name="departmentId">${adminSettingsOption('','모든 부서',!template?.departmentId)+data.adminSettings.departments.map(dept=>adminSettingsOption(dept.id,dept.name,dept.id===template?.departmentId)).join('')}</select></label>
   </section>`;
 }
@@ -109,7 +109,7 @@ function renderAdminSettings(box) {
       </div></form></li>`;
   }).join('');
 
-  const roster = data.members.map(member => {
+  const roster = data.members.filter(member => member.role !== 'retired').map(member => {
     const departmentId = assigned.get(member.user_id) ?? '';
     const summary = `${esc(member.name)} · ${esc(roles[member.role])} · ${esc(departmentNames.get(departmentId) ?? '부서 미배정')}`;
     if (!admin) return `<li>${summary}</li>`;
@@ -123,7 +123,7 @@ function renderAdminSettings(box) {
         <input type="hidden" name="expectedDepartmentId" value="${esc(departmentId)}">
         <label>부서<select name="departmentId">${departmentOptions}</select></label>
         ${member.role === 'admin' ? '<input type="hidden" name="role" value="admin">' : `<label>역할<select name="role">
-          ${Object.entries(roles).filter(([id]) => id !== 'admin').map(([id, label]) => adminSettingsOption(id, label, id === member.role)).join('')}
+          ${Object.entries(roles).filter(([id]) => id !== 'admin' && id !== 'retired').map(([id, label]) => adminSettingsOption(id, label, id === member.role)).join('')}
         </select></label>`}
         <div class="actions"><button>직원 설정 저장</button></div>
       </form></details></li>`;

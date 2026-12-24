@@ -1,0 +1,55 @@
+import { sqliteTable, text, integer, primaryKey, uniqueIndex, index, check } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { documents, organizations } from "./schema";
+
+// Triggers from drizzle/0008, 0009 and 0010 (append-only audit, attachment chunk cleanup,
+// applied metric-link lock) live only in the .sql migrations; drizzle cannot declare them.
+export const documentShares = sqliteTable("document_shares", {
+  orgId: text("org_id").notNull(),
+  docId: text("doc_id").notNull().references(() => documents.id),
+  userId: text("user_id").notNull(),
+  kind: text("kind", { enum: ["cc", "view"] }).notNull(),
+  addedBy: text("added_by").notNull(),
+  createdAt: text("created_at").notNull(),
+  readAt: text("read_at"),
+}, t => [
+  primaryKey({ columns: [t.orgId, t.docId, t.userId] }),
+  index("document_shares_user").on(t.orgId, t.userId, t.readAt),
+  check("share_kind", sql`${t.kind} IN ('cc','view')`),
+]);
+
+export const documentAttachmentChunks = sqliteTable("document_attachment_chunks", {
+  attachmentId: text("attachment_id").notNull(),
+  orgId: text("org_id").notNull(),
+  seq: integer("seq").notNull(),
+  content: text("content").notNull(),
+}, t => [primaryKey({ columns: [t.attachmentId, t.seq] })]);
+
+export const auditChain = sqliteTable("audit_chain", {
+  orgId: text("org_id").notNull().references(() => organizations.id),
+  seq: integer("seq").notNull(),
+  auditId: text("audit_id").notNull(),
+  prevHash: text("prev_hash").notNull(),
+  hash: text("hash").notNull(),
+  sealedAt: text("sealed_at").notNull(),
+}, t => [
+  primaryKey({ columns: [t.orgId, t.seq] }),
+  uniqueIndex("audit_chain_audit").on(t.orgId, t.auditId),
+]);
+
+export const documentMetricLinks = sqliteTable("document_metric_links", {
+  orgId: text("org_id").notNull(),
+  docId: text("doc_id").notNull(),
+  metricId: text("metric_id").notNull(),
+  month: integer("month").notNull(),
+  value: integer("value").notNull(),
+  createdBy: text("created_by").notNull(),
+  createdAt: text("created_at").notNull(),
+  appliedAt: text("applied_at"),
+  appliedBy: text("applied_by"),
+}, t => [
+  primaryKey({ columns: [t.orgId, t.docId, t.metricId, t.month] }),
+  index("document_metric_links_metric").on(t.orgId, t.metricId),
+  check("link_month", sql`${t.month} BETWEEN 1 AND 12`),
+  check("link_value", sql`${t.value} BETWEEN 1 AND 1000000000`),
+]);

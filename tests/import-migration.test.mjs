@@ -43,7 +43,7 @@ try {
   await request('staff', org, p('migration_commit', [project('S01')]), 403);
   await request('outsider', org, p('migration_preview', [project('S01')]), 403);
   await request('outsider', foreign, p('migration_commit', [project('S01')]), 400);
-  await request('owner', org, p('migration_preview', Array(51).fill(project('S01'))), 400);
+  await request('owner', org, p('migration_preview', Array(301).fill(project('S01'))), 400);
   await request('owner', org, p('migration_preview', [project('S01')], '0x7ea'), 400);
   const invalid = await request('owner', org, p('migration_preview', [
     project('S01'), project(' S01 '), project('S02', 'outsider'), { ...project('S03'), name: '' }, project('S04', 'staff', '제어\u0000문자'),

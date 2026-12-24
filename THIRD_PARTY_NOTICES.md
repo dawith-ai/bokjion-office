@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Pretendard Variable | `public/demo/fonts/PretendardVariable.woff2` | SIL OFL 1.1. [라이선스](public/demo/fonts/Pretendard-LICENSE.txt) · [Pretendard](https://github.com/orioncactus/pretendard) |
 | Noto Sans CJK KR 서브셋 WOFF | `public/demo/fonts/noto-kr-{Regular,Bold}.woff` | SIL Open Font License 1.1. [동봉된 고지](public/demo/fonts/LICENSE.txt) · [Noto CJK](https://github.com/notofonts/noto-cjk) |
-| Tabler Icons SVG | `public/demo/icons/` | MIT. [동봉된 고지](public/demo/icons/LICENSE) · [Tabler Icons](https://github.com/tabler/tabler-icons) |
+| sql.js 1.17.0 (체험판 전용) | `public/demo/vendor/` | MIT. [동봉된 고지](public/demo/vendor/sql.js-LICENSE.txt) · [sql.js](https://github.com/sql-js/sql.js) |
 
 동봉된 글꼴 고지에는 Debian 패키징 파일에 대한 GPL 표기도 있습니다. 해당 고지에서 글꼴과 패키징 파일에 적용하는 라이선스를 구분합니다.
 

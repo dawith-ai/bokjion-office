@@ -5,6 +5,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { MAX_ATTACHMENT_BYTES } from '../lib/document-attachments.mjs';
 import { openDatabase, officeAdapter } from '../selfhost/database.mjs';
 import { startServer } from '../selfhost/server.mjs';
 
@@ -73,7 +74,7 @@ test('local sign-in, invitations, office data, backup and session lifecycle over
 
     assert.equal((await app('/')).headers.get('location'), '/office/index.html');
     assert.match(await (await app('/office/index.html')).text(), /기관 업무공간/);
-    assert.match(await (await app('/demo/index.html')).text(), /migration.js/);
+    assert.match(await (await app('/demo/index.html')).text(), /bokjion-demo\.vercel\.app/);
     assert.match(await (await app('/auth/login')).text(), /\/brand\/dawith-ci\.webp/);
     assert.match(await (await app('/brand/guide.html')).text(), /복지온 사용 안내/);
     const logo = await app('/brand/dawith-ci.webp');
@@ -126,7 +127,7 @@ test('local sign-in, invitations, office data, backup and session lifecycle over
     assert.equal((await app(downloadPath)).status,401);
     assert.equal((await app(attachmentPath + '&attachment=upload&filename=big.txt',{
       method:'POST',headers:{cookie:worker,origin:url,'Content-Type':'application/octet-stream'},
-      body:'x'.repeat(512_001)
+      body:'x'.repeat(5*1024*1024+1)
     })).status,413);
     const backup = await api(admin, org, { action: 'backup_export' });
     assert.equal(backup.status, 200);

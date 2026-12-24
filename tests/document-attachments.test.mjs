@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { processOffice } from '../lib/office.mjs';
-import { MAX_ATTACHMENT_BYTES } from '../lib/document-attachments.mjs';
+import { MAX_ATTACHMENT_BYTES, processAttachment } from '../lib/document-attachments.mjs';
 import { officeAdapter, openDatabase } from '../selfhost/database.mjs';
 
 const endpoint = 'https://test.local/api/office';
@@ -91,7 +91,10 @@ test('attachments stay private, retain original bytes, enforce formats/limits an
   assert.equal(second.status,201);
   const large='a'.repeat(MAX_ATTACHMENT_BYTES);
   assert.equal((await upload('author',org,doc,'메모.txt',large)).status,201);
-  assert.equal((await upload('author',org,doc,'초과.txt','data')).status,409);
+  for(let i=4;i<=10;i++)assert.equal((await upload('author',org,doc,'추가'+i+'.txt','data')).status,201);
+  const eleventh=await upload('author',org,doc,'초과.txt','data');
+  assert.equal(eleventh.status,409);
+  assert.match((await eleventh.json()).error,/최대 10개, 합계 20MB/);
   assert.equal((await remove('author',org,doc,(await second.json()).attachment.id)).status,200);
   const privateBackup=await call('admin',org,{action:'backup_export'});
   assert.deepEqual(privateBackup.attachmentManifest,[]);
@@ -113,7 +116,7 @@ test('attachments stay private, retain original bytes, enforce formats/limits an
   assert.equal((await upload('author',org,trash,'폐기.txt','trash')).status,201);
   await call('author',org,{action:'delete_draft',id:trash,version:1});
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM document_attachments WHERE doc_id=?').get(trash).n,0);
-  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM document_attachments WHERE doc_id=?').get(doc).n,2);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM document_attachments WHERE doc_id=?').get(doc).n,9);
   const {id:race}=await call('author',org,{action:'create_draft',title:'경합',body:'본문',approvers:['reviewer']},201);
   // Delay processing the upload stream until the draft has already been submitted.
   let release;
@@ -124,4 +127,47 @@ test('attachments stay private, retain original bytes, enforce formats/limits an
   release();
   assert.equal((await delayed).status,409);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM document_attachments WHERE doc_id=?').get(race).n,0);
+});
+
+test('chunked storage round-trips bytes, keeps legacy rows readable, caps totals and cleans up', async t => {
+  const sqlite=openDatabase(':memory:');t.after(()=>sqlite.close());
+  const db=officeAdapter(sqlite),time='2026-01-02T03:04:05.000Z';
+  sqlite.exec(`INSERT INTO organizations VALUES('org','기관','${time}');
+    INSERT INTO members VALUES('org','author','a@test.local','작성자','staff');`);
+  for(const id of ['d1','d2'])sqlite.exec(`INSERT INTO document_drafts VALUES('${id}','org','author','제목','일반 기안','본문','[]',1,'${time}','${time}')`);
+  const q=(s,...a)=>db.prepare(s).bind(...a);
+  const ctx={q,db,org:'org',user:{id:'author'},one:async(s,...a)=>q(s,...a).first(),all:async(s,...a)=>q(s,...a).all().results,
+    fail:(status,m)=>{throw Object.assign(Error(m),{status})},required:v=>v,result:(d,status=200)=>Response.json(d,{status}),uuid:()=>crypto.randomUUID(),now:()=>time};
+  const send=(doc,action,params={},body)=>{const url=new URL(endpoint);for(const [k,v] of Object.entries({attachment:action,document:doc,...params}))url.searchParams.set(k,v);
+    return processAttachment(new Request(url,body===undefined?{}:{method:'POST',headers:{origin:url.origin,'content-type':action==='upload'?'application/octet-stream':'application/json'},body}),url,ctx)};
+  const count=(table,where='1')=>sqlite.prepare(`SELECT count(*) n FROM ${table} WHERE ${where}`).get().n;
+  assert.equal(MAX_ATTACHMENT_BYTES,5242880);
+  const big=new Uint8Array(MAX_ATTACHMENT_BYTES);
+  for(let i=0;i<big.length;i++)big[i]=(i*31+(i>>8))&255;
+  big.set(new TextEncoder().encode('%PDF-'));
+  const {attachment}=await (await send('d1','upload',{filename:'스캔.pdf'},big)).json();
+  assert.equal(attachment.size,big.length);
+  assert.equal(count('document_attachment_chunks'),10);
+  assert.equal(sqlite.prepare('SELECT content FROM document_attachments').get().content,'');
+  assert.ok(sqlite.prepare('SELECT max(length(content)) n FROM document_attachment_chunks').get().n<2_000_000);
+  const back=new Uint8Array(await (await send('d1','download',{id:attachment.id})).arrayBuffer());
+  assert.ok(Buffer.from(back).equals(Buffer.from(big)));
+  await assert.rejects(send('d1','upload',{filename:'초과.pdf'},new Uint8Array(MAX_ATTACHMENT_BYTES+1)),{status:413,message:'파일당 최대 5MB입니다.'});
+  for(let i=0;i<3;i++)assert.equal((await send('d1','upload',{filename:'스캔'+i+'.pdf'},big)).status,201);
+  await assert.rejects(send('d1','upload',{filename:'합계.txt'},'x'),{status:409});
+  assert.equal(count('document_attachments'),4);
+  assert.equal(count('document_attachment_chunks'),40,'a refused file leaves no chunks');
+  await send('d1','delete',{id:attachment.id},'{}');
+  assert.equal(count('document_attachment_chunks'),30);
+  sqlite.prepare('INSERT INTO document_attachments VALUES(?,?,?,?,?,?,?,?)').run('legacy','org','d2','옛파일.txt',6,'text/plain',Buffer.from('가나').toString('base64'),time);
+  assert.equal(await (await send('d2','download',{id:'legacy'})).text(),'가나');
+  // Deleting the draft cascades attachments, then their chunks.
+  sqlite.exec("DELETE FROM document_drafts WHERE id='d1'");
+  assert.equal(count('document_attachments',"doc_id='d1'"),0);
+  assert.equal(count('document_attachment_chunks'),0);
+  // A damaged chunk set is an error, never a silently truncated file.
+  sqlite.prepare("INSERT INTO document_attachments VALUES('broken','org','d2','손상.txt',9,'text/plain','',?)").run(time);
+  await assert.rejects(send('d2','download',{id:'broken'}),/incomplete/);
+  sqlite.exec("UPDATE members SET role='retired'");
+  await assert.rejects(send('d2','list'),{status:404});
 });

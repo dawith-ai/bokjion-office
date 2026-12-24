@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
 const migrationsRoot = new URL('../drizzle/', import.meta.url);
-const authMigration = new URL('./001-auth.sql', import.meta.url);
+const selfhostRoot = new URL('./', import.meta.url);
 
 export function databasePath(env = process.env) {
   return env.WELFARE_DB
@@ -26,12 +26,14 @@ export function transaction(sqlite, callback, begin = 'BEGIN IMMEDIATE') {
 }
 
 export function migrationFiles() {
-  const files = readdirSync(migrationsRoot)
-    .filter(name => /^\d{4}_.+\.sql$/.test(name))
+  const list = (prefix, root, pattern) => readdirSync(root)
+    .filter(name => pattern.test(name))
     .sort()
-    .map(name => ['office/' + name, new URL(name, migrationsRoot)]);
-  files.push(['selfhost/001-auth.sql', authMigration]);
-  return files;
+    .map(name => [prefix + name, new URL(name, root)]);
+  return [
+    ...list('office/', migrationsRoot, /^\d{4}_.+\.sql$/),
+    ...list('selfhost/', selfhostRoot, /^\d{3}-.+\.sql$/),
+  ];
 }
 
 function migrate(sqlite) {

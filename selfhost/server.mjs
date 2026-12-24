@@ -1,10 +1,14 @@
+import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MAX_ATTACHMENT_BYTES } from '../lib/document-attachments.mjs';
 import { processOffice } from '../lib/office.mjs';
-import { authService, normalizeEmail } from './auth.mjs';
+import {
+  accountCount, authService, changePassword, consumeSignupToken, createFirstAccount,
+  createSignupToken, normalizeEmail, signupTokenEmail,
+} from './auth.mjs';
 import { databasePath, officeAdapter, openDatabase } from './database.mjs';
 
 const loopback = '127.0.0.1';
@@ -15,10 +19,17 @@ const mime = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json',
   '.webp': 'image/webp',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
 };
+const formType = 'application/x-www-form-urlencoded';
+const expiredLink = '초대 링크가 만료되었거나 이미 사용되었습니다. 기관 관리자에게 새 링크를 요청하세요.';
+const busyMessage = '시도가 많습니다. 5분 뒤 다시 시도해 주세요.';
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const statusError = (status, message) => Object.assign(new Error(message), { status });
 
 function send(res, status, body = '', headers = {}) {
@@ -36,23 +47,76 @@ function redirect(res, path, cookie) {
   send(res, 303, '', headers);
 }
 
-function page(res, status, title, content) {
+// `title` and `content` are HTML: pass anything user-derived through escapeHtml.
+function page(res, status, title, content, headers = {}) {
   send(res, status, `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Dawith 복지온 · ${title}</title>
-<link rel="icon" href="/brand/dawith-ci.webp"><link rel="stylesheet" href="/office/office.css?v=11"></head><body>
+<link rel="icon" href="/brand/dawith-ci.webp"><link rel="stylesheet" href="/office/office.css?v=18"></head><body>
 <a class="skip" href="#main">본문 바로가기</a><header><a class="brand" href="/" aria-label="Dawith 복지온 홈"><img src="/brand/dawith-ci.webp" alt="" width="38" height="38"><span class="brand-text"><strong>복지온</strong><small>by Dawith</small></span></a></header>
 <main id="main"><section class="panel"><h1>${title}</h1>${content}</section></main></body></html>`,
-  { 'Content-Type': mime['.html'] });
+  { 'Content-Type': mime['.html'], ...headers });
 }
 
-function loginPage(res, status = 200, message = '') {
+const alertHtml = message => message ? `<p class="notice" role="alert">${escapeHtml(message)}</p>` : '';
+const newPasswordFields = `
+<label for="password">새 비밀번호</label><input id="password" name="password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" aria-describedby="password-help" required>
+<p class="muted" id="password-help">12자 이상. 기억하기 쉬운 문장도 좋습니다.</p>
+<label for="password2">새 비밀번호 다시 입력</label><input id="password2" name="password2" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required>`;
+
+function loginPage(res, { status = 200, message = '', firstRun = false } = {}) {
   page(res, status, '기관 업무공간 로그인', `
-<p>서버 관리자가 발급한 계정으로 로그인하세요.</p>
-${message ? `<p role="alert">${message}</p>` : ''}
+<p>이메일과 비밀번호로 로그인하세요. 계정이 없다면 기관 관리자에게 가입 링크를 요청하세요.</p>
+${firstRun ? '<p class="notice"><a href="/auth/setup">처음 설치하셨나요? 첫 관리자 계정 만들기</a></p>' : ''}
+${alertHtml(message)}
 <form method="post" action="/auth/login">
 <label for="email">이메일</label><input id="email" name="email" type="email" maxlength="254" autocomplete="username" required>
 <label for="password">비밀번호</label><input id="password" name="password" type="password" maxlength="1024" autocomplete="current-password" required>
 <div class="actions"><button class="primary">로그인</button><a href="/demo/index.html">전체 기능 체험판</a></div>
+</form>`);
+}
+
+function setupPage(res, { status = 200, message = '', email = '', name = '' } = {}) {
+  page(res, status, '첫 관리자 계정 만들기', `
+<p>복지온을 처음 설치한 분이 한 번만 하는 설정입니다. 계정을 만들면 바로 로그인되고, 이어서 다음 순서로 진행합니다.</p>
+<ol><li>기관 이름을 입력해 업무공간을 만듭니다.</li><li>직원 이메일을 등록하고 가입 링크를 보냅니다.</li><li>직원이 링크에서 비밀번호를 정하면 함께 쓸 수 있습니다.</li></ol>
+${alertHtml(message)}
+<form method="post" action="/auth/setup">
+<label for="code">설정 코드</label><input id="code" name="code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" aria-describedby="code-help" required>
+<p class="muted" id="code-help">복지온을 실행한 창에 "첫 관리자 설정 코드"로 표시된 8자리입니다. 직접 설치하지 않았다면 설치한 분에게 물어보세요. 서버를 다시 켜면 새 코드로 바뀝니다.</p>
+<label for="email">이메일 (로그인할 때 사용)</label><input id="email" name="email" type="email" maxlength="254" autocomplete="username" value="${escapeHtml(email)}" required>
+<label for="name">이름</label><input id="name" name="name" maxlength="80" autocomplete="name" value="${escapeHtml(name)}" required>
+${newPasswordFields}
+<div class="actions"><button class="primary">계정 만들고 시작하기</button></div>
+</form>`);
+}
+
+function signupPage(res, token, email, { status = 200, message = '', name = '' } = {}) {
+  page(res, status, '직원 계정 만들기', `
+<p>기관 관리자가 보낸 가입 링크입니다. 이름과 비밀번호를 정하면 바로 로그인됩니다. 다음 화면의 "받은 초대"에서 <strong>참여</strong>를 누르면 업무를 시작할 수 있습니다.</p>
+${alertHtml(message)}
+<form method="post" action="/auth/signup">
+<input type="hidden" name="token" value="${escapeHtml(token)}">
+<label for="email">이메일 (로그인할 때 사용)</label><input id="email" type="email" autocomplete="username" value="${escapeHtml(email)}" readonly>
+<label for="name">이름</label><input id="name" name="name" maxlength="80" autocomplete="name" value="${escapeHtml(name)}" required>
+${newPasswordFields}
+<div class="actions"><button class="primary">계정 만들고 시작하기</button></div>
+</form>`);
+}
+
+function expiredLinkPage(res) {
+  page(res, 410, '가입 링크를 쓸 수 없습니다', `<p>${expiredLink}</p>
+<p>이미 계정을 만들었다면 로그인하세요.</p><div class="actions"><a class="button" href="/auth/login">로그인</a></div>`);
+}
+
+function passwordPage(res, user, { status = 200, message = '' } = {}) {
+  page(res, status, '비밀번호 변경', `
+<p>변경하면 다른 컴퓨터와 휴대폰에서는 로그아웃됩니다. 이 브라우저는 계속 쓸 수 있습니다.</p>
+${alertHtml(message)}
+<form method="post" action="/auth/password">
+<input type="email" autocomplete="username" value="${escapeHtml(user.email)}" aria-label="이메일" readonly>
+<label for="current">현재 비밀번호</label><input id="current" name="current" type="password" maxlength="1024" autocomplete="current-password" required>
+${newPasswordFields}
+<div class="actions"><button class="primary">비밀번호 변경</button><a class="button" href="${officeHome}">취소</a></div>
 </form>`);
 }
 
@@ -68,6 +132,11 @@ function assertSameOrigin(req, origin, type) {
   if (req.headers.origin !== origin || mediaType !== type || (fetchSite && fetchSite !== 'same-origin')) {
     throw statusError(403, '요청 출처를 확인해 주세요.');
   }
+}
+
+async function readForm(req, origin) {
+  assertSameOrigin(req, origin, formType);
+  return new URLSearchParams((await readBody(req, 12_000)).toString('utf8'));
 }
 
 async function readBody(req, maxBytes) {
@@ -134,6 +203,36 @@ function loginLimiter() {
   };
 }
 
+// Fixed window per key. Keys are account ids, valid token hashes or constants,
+// never raw input, so callers cannot grow the map.
+function attemptLimiter(limit, windowMs, message = busyMessage) {
+  const windows = new Map();
+  return key => {
+    const now = Date.now();
+    for (const [id, entry] of windows) if (entry.reset <= now) windows.delete(id);
+    const entry = windows.get(key) ?? { count: 0, reset: now + windowMs };
+    if (entry.count >= limit) throw statusError(429, message);
+    entry.count++;
+    windows.set(key, entry);
+  };
+}
+
+// scrypt takes 128 MB per call, so only a few may run at once.
+function hashingSlots(limit) {
+  let active = 0;
+  return async work => {
+    if (active >= limit) throw statusError(429, '잠시 후 다시 시도해 주세요.');
+    active++;
+    try { return await work(); } finally { active--; }
+  };
+}
+
+const setupAlphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const newSetupCode = () => Array.from({ length: 8 }, () => setupAlphabet[randomInt(setupAlphabet.length)]).join('');
+const digest = value => createHash('sha256').update(value).digest();
+const sameSetupCode = (code, input) =>
+  timingSafeEqual(digest(code), digest(String(input ?? '').replace(/[\s-]/g, '').toUpperCase()));
+
 function getPublicOrigin(value) {
   if (!value) return null;
   const url = new URL(value);
@@ -152,6 +251,98 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
   const db = officeAdapter(sqlite);
   const auth = authService(sqlite, secure);
   const limitedLogin = loginLimiter();
+  const fiveMinutes = 5 * 60_000;
+  const limitSetup = attemptLimiter(5, fiveMinutes);
+  const limitSignup = attemptLimiter(5, fiveMinutes);
+  const limitPassword = attemptLimiter(5, fiveMinutes);
+  const limitInviteLink = attemptLimiter(30, 60_000, '요청이 많습니다. 잠시 후 다시 시도해 주세요.');
+  const withHashing = hashingSlots(2);
+  // Memory only, and gone for good as soon as any account exists.
+  let setupCode = accountCount(sqlite) ? null : newSetupCode();
+  const setupOpen = () => {
+    if (setupCode && accountCount(sqlite)) setupCode = null;
+    return Boolean(setupCode);
+  };
+
+  async function postSetup(req, res, cookie) {
+    const form = await readForm(req, site.origin);
+    const closed = () => page(res, 409, '첫 설정이 이미 끝났습니다',
+      '<p>관리자 계정이 있습니다. 로그인해 주세요.</p><div class="actions"><a class="button primary" href="/auth/login">로그인</a></div>');
+    if (!setupOpen()) return closed();
+    const [email, name, password] = ['email', 'name', 'password'].map(key => form.get(key));
+    const retry = (status, message) => setupPage(res, { status, message, email, name });
+    if (password !== form.get('password2')) return retry(400, '비밀번호가 서로 다릅니다.');
+    try {
+      limitSetup('setup');
+      if (!sameSetupCode(setupCode, form.get('code'))) return retry(401, '설정 코드를 확인해 주세요.');
+      const account = await withHashing(() => createFirstAccount(sqlite, email, name, password));
+      if (!account) return closed();
+      setupCode = null;
+      return redirect(res, officeHome, auth.startSession(account, cookie));
+    } catch (error) {
+      if (!error.status) throw error;
+      return retry(error.status, error.message);
+    }
+  }
+
+  async function postSignup(req, res, cookie) {
+    const form = await readForm(req, site.origin);
+    const [token, name, password] = ['token', 'name', 'password'].map(key => form.get(key));
+    const email = signupTokenEmail(sqlite, token);
+    if (!email) return expiredLinkPage(res);
+    const retry = (status, message) => signupPage(res, token, email, { status, message, name });
+    if (password !== form.get('password2')) return retry(400, '비밀번호가 서로 다릅니다.');
+    try {
+      limitSignup(digest(token).toString('hex'));
+      const account = await withHashing(() => consumeSignupToken(sqlite, token, name, password));
+      if (!account) return expiredLinkPage(res);
+      return redirect(res, officeHome, auth.startSession(account, cookie));
+    } catch (error) {
+      if (!error.status) throw error;
+      return retry(error.status, error.message);
+    }
+  }
+
+  async function postPassword(req, res, cookie) {
+    const form = await readForm(req, site.origin);
+    const user = auth.user(cookie);
+    if (!user) return redirect(res, '/auth/login');
+    const retry = (status, message) => passwordPage(res, user, { status, message });
+    if (form.get('password') !== form.get('password2')) return retry(400, '비밀번호가 서로 다릅니다.');
+    try {
+      limitPassword(user.id);
+      const account = await withHashing(() =>
+        changePassword(sqlite, user.id, form.get('current'), form.get('password')));
+      if (!account) return retry(401, '현재 비밀번호를 확인해 주세요.');
+      const session = auth.startSession(account, cookie);
+      return page(res, 200, '비밀번호 변경', `<p role="status">비밀번호를 변경했습니다.</p>
+<p>다른 기기에서는 새 비밀번호로 다시 로그인해 주세요.</p>
+<div class="actions"><a class="button primary" href="${officeHome}">업무공간으로 돌아가기</a></div>`,
+      session ? { 'Set-Cookie': session } : {});
+    } catch (error) {
+      if (!error.status) throw error;
+      return retry(error.status, error.message);
+    }
+  }
+
+  async function inviteLink(req, res, cookie) {
+    const reply = (status, data) => send(res, status, JSON.stringify(data), { 'Content-Type': 'application/json; charset=utf-8' });
+    if (!['GET', 'POST'].includes(req.method)) {
+      res.setHeader('Allow', 'GET, POST');
+      return json(res, 405, '지원하지 않는 요청입니다.');
+    }
+    if (!auth.user(cookie)) return json(res, 401, '로그인이 필요합니다.');
+    if (req.method === 'GET') return reply(200, { supported: true });
+    assertSameOrigin(req, site.origin, 'application/json');
+    const raw = (await readBody(req, 12_000)).toString('utf8');
+    let email;
+    try { email = JSON.parse(raw)?.email; } catch { throw statusError(400, '요청 형식이 올바르지 않습니다.'); }
+    const user = auth.user(cookie);
+    if (!user) return json(res, 401, '로그인이 필요합니다.');
+    limitInviteLink(user.id);
+    const { token, expiresAt } = createSignupToken(sqlite, email, user.id);
+    return reply(201, { url: `${site.origin}/auth/signup?token=${token}`, expiresAt: new Date(expiresAt).toISOString() });
+  }
 
   const server = createServer({ headersTimeout: 10_000, requestTimeout: 30_000 }, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -168,6 +359,10 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
     const pathName = url.pathname;
     const cookie = req.headers.cookie;
     const api = pathName === '/api/office';
+    const wantsJson = api || pathName === '/auth/invite-link';
+    // The link token is in this page's address, so never send the path onward.
+    // Not no-referrer: browsers would then submit the form with `Origin: null`.
+    if (pathName === '/auth/signup') res.setHeader('Referrer-Policy', 'strict-origin');
     try {
       if (api) {
         if (!['GET', 'POST'].includes(req.method)) {
@@ -190,30 +385,52 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
         return send(res, response.status, Buffer.from(await response.arrayBuffer()), Object.fromEntries(response.headers));
       }
       if (pathName === '/auth/login' && req.method === 'POST') {
-        assertSameOrigin(req, site.origin, 'application/x-www-form-urlencoded');
-        const form = new URLSearchParams((await readBody(req, 12_000)).toString('utf8'));
+        const form = await readForm(req, site.origin);
         const email = normalizeEmail(form.get('email'));
         const session = await limitedLogin(email, () => auth.login(email, form.get('password'), cookie));
-        if (!session) return loginPage(res, 401, '이메일 또는 비밀번호를 확인해 주세요.');
+        if (!session) return loginPage(res, { status: 401, message: '이메일 또는 비밀번호를 확인해 주세요.', firstRun: setupOpen() });
         return redirect(res, officeHome, session);
       }
       if (pathName === '/auth/logout' && req.method === 'POST') {
-        assertSameOrigin(req, site.origin, 'application/x-www-form-urlencoded');
+        assertSameOrigin(req, site.origin, formType);
         return redirect(res, '/auth/login', auth.logout(cookie));
+      }
+      if (pathName === '/auth/invite-link') return await inviteLink(req, res, cookie);
+      if (req.method === 'POST') {
+        if (pathName === '/auth/setup') return await postSetup(req, res, cookie);
+        if (pathName === '/auth/signup') return await postSignup(req, res, cookie);
+        if (pathName === '/auth/password') return await postPassword(req, res, cookie);
       }
       if (!['GET', 'HEAD'].includes(req.method)) return send(res, 405, '지원하지 않는 요청입니다.');
       if (pathName === '/' || pathName === '/office' || pathName === '/office/') return redirect(res, officeHome);
       if (pathName === '/demo' || pathName === '/demo/') return redirect(res, '/demo/index.html');
       if (pathName === '/signin-with-chatgpt') return redirect(res, '/auth/login');
       if (pathName === '/signout-with-chatgpt') return redirect(res, '/auth/logout');
-      if (pathName === '/auth/login') return auth.user(cookie) ? redirect(res, officeHome) : loginPage(res);
+      if (pathName === '/auth/login') return auth.user(cookie) ? redirect(res, officeHome) : loginPage(res, { firstRun: setupOpen() });
+      if (pathName === '/auth/setup') return setupOpen() ? setupPage(res) : redirect(res, '/auth/login');
+      if (pathName === '/auth/signup') {
+        const token = url.searchParams.get('token');
+        const email = signupTokenEmail(sqlite, token);
+        return email ? signupPage(res, token, email) : expiredLinkPage(res);
+      }
+      if (pathName === '/auth/password') {
+        const user = auth.user(cookie);
+        return user ? passwordPage(res, user) : redirect(res, '/auth/login');
+      }
       if (pathName === '/auth/logout') return auth.user(cookie) ? logoutPage(res) : redirect(res, '/auth/login');
       return await staticResponse(req, res, pathName);
     } catch (error) {
-      if (error.status === 413) res.setHeader('Connection', 'close');
+      if (error.status === 413) {
+        res.setHeader('Connection', 'close');
+        // Closing mid-upload resets the connection, and the browser would show a
+        // network error instead of this message. Read a moderate remainder first.
+        if (!req.complete && Number(req.headers['content-length']) <= 32 * 1024 * 1024) {
+          await new Promise(done => { req.once('end', done).once('close', done).once('error', done); req.resume(); });
+        }
+      }
       if (!error.status) console.error('Self-host request failed:', error?.name);
       const message = error.status ? error.message : '처리 중 오류가 발생했습니다. 다시 시도해 주세요.';
-      return api ? json(res, error.status || 500, message) : send(res, error.status || 500, message,
+      return wantsJson ? json(res, error.status || 500, message) : send(res, error.status || 500, message,
         { 'Content-Type': 'text/plain; charset=utf-8' });
     }
   });
@@ -225,7 +442,7 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
     });
     if (!site) site = new URL(`http://${loopback}:${server.address().port}`);
     server.on('close', () => sqlite.close());
-    return { server, url: site.origin, port: server.address().port };
+    return { server, url: site.origin, port: server.address().port, setupCode };
   } catch (error) {
     sqlite.close();
     throw error;
@@ -234,12 +451,16 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const { url, port, server } = await startServer({
+    const { url, port, server, setupCode } = await startServer({
       port: process.env.WELFARE_PORT === undefined ? 8080 : Number(process.env.WELFARE_PORT),
       publicOrigin: process.env.WELFARE_PUBLIC_ORIGIN,
       bindHost: process.env.WELFARE_BIND || loopback,
     });
     console.log(`복지온: ${url}/ (HTTP listener ${process.env.WELFARE_BIND || loopback}:${port})`);
+    if (setupCode) {
+      console.log(`첫 관리자 설정 코드: ${setupCode.slice(0, 4)}-${setupCode.slice(4)}  (계정이 하나도 없을 때만 쓸 수 있습니다)`);
+      console.log(`첫 관리자 계정 만들기: ${url}/auth/setup`);
+    }
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close());
   } catch (error) {
     console.error(error.message);

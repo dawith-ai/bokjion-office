@@ -37,6 +37,7 @@ export * from "./accounting-schema";
 export * from "./hr-advanced-schema";
 export * from "./admin-schema";
 export * from "./operations-schema";
+export * from "./collaboration-schema";
 export const documentAttachments=sqliteTable("document_attachments",{
   id:text("id").primaryKey(),
   orgId:text("org_id").notNull().references(()=>organizations.id),

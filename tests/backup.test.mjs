@@ -2,7 +2,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import assert from 'node:assert/strict';
-import { backupAction } from '../lib/backup.mjs';
+import { backupAction, registerBackupTable } from '../lib/backup.mjs';
+import '../lib/audit-chain.mjs';
+import '../lib/metric-links.mjs';
 import { processOffice } from '../lib/office.mjs';
 
 const sqlite = new DatabaseSync(':memory:');
@@ -17,6 +19,7 @@ sqlite.exec(`
   INSERT INTO document_drafts VALUES ('draft','org','admin','임시저장','일반 기안','개인 임시 본문','[]',1,'${time}','${time}');
   INSERT INTO document_attachments VALUES ('attachment','org','doc','공개첨부.txt',1,'text/plain','YQ==','${time}');
   INSERT INTO document_attachments VALUES ('personal_attachment','org','draft','비공개첨부.txt',1,'text/plain','Yg==','${time}');
+  INSERT INTO document_shares VALUES ('org','doc','admin','cc','admin','${time}',NULL);
   INSERT INTO audit VALUES ('audit','org','admin',NULL,'기관 생성','','${time}');
   INSERT INTO invitations VALUES ('org','staff@test.com','staff','${time}');
   INSERT INTO projects VALUES ('project','org',2026,'S01','세부사업','admin');
@@ -38,7 +41,7 @@ sqlite.exec(`
   INSERT INTO metric_reviews VALUES ('review','org','metric','doc',1,'[]','[]','${time}');
 `);
 const scopedTables = sqlite.prepare(
-  "SELECT name FROM sqlite_schema t WHERE type='table' AND t.name NOT IN ('document_drafts','document_attachments') AND EXISTS(SELECT 1 FROM pragma_table_info(t.name) WHERE name='org_id')",
+  "SELECT name FROM sqlite_schema t WHERE type='table' AND t.name NOT IN ('document_drafts','document_attachments','document_attachment_chunks') AND EXISTS(SELECT 1 FROM pragma_table_info(t.name) WHERE name='org_id')",
 ).all().map(({ name }) => name).sort();
 const scopedColumns = Object.fromEntries(scopedTables.map(name => [name, sqlite.prepare('SELECT name FROM pragma_table_info(?)').all(name).map(column => column.name).sort()]));
 sqlite.exec("ALTER TABLE members ADD COLUMN session_token TEXT DEFAULT 'not-for-export'");
@@ -77,7 +80,7 @@ assert.deepEqual(backup.attachmentManifest, [{id:'attachment',doc_id:'doc',filen
 assert.doesNotMatch(JSON.stringify(backup), /YQ==|Yg==|비공개첨부/);
 assert.equal(backup.organization.id, 'org');
 const expectedCounts = { members: 1, invitations: 1, invitation_departments: 1, documents: 1, document_registrations: 1, audit: 111, projects: 1, budget_lines: 1, budget_changes: 1, expenses: 1, metrics: 1, hr_requests: 1, attendance: 1, resolutions: 1, journal: 1, leave_allocations: 1,
-  attendance_corrections: 1, overtime_modes: 1, hr_month_closures: 0, departments: 1, member_departments: 1, approval_templates: 1, metric_reviews: 1 };
+  attendance_corrections: 1, overtime_modes: 1, hr_month_closures: 0, departments: 1, member_departments: 1, approval_templates: 1, metric_reviews: 1, document_shares: 1, audit_chain: 0, document_metric_links: 0 };
 assert.deepEqual(backup.counts, expectedCounts);
 assert.deepEqual(Object.fromEntries(Object.entries(backup.tables).map(([key, rows]) => [key, rows.length])), expectedCounts);
 assert.ok(Object.values(backup.tables).flat().every(row => row.org_id === 'org'));
@@ -94,6 +97,7 @@ for (const name of scopedTables) assert.deepEqual(Object.keys(preview.schema.tab
 const legacyCounts = {...backup.counts};
 delete legacyCounts.document_registrations;
 delete legacyCounts.invitation_departments;
+for (const name of ['document_shares','audit_chain','document_metric_links']) delete legacyCounts[name];
 const legacyPreview = await (await backupAction({ ...summary, counts: legacyCounts }, context)).json();
 assert.deepEqual(legacyPreview.counts, legacyCounts);
 assert.ok(!Object.hasOwn(legacyPreview.schema.tables, 'document_registrations'));
@@ -107,6 +111,15 @@ for (const bad of [
   await assert.rejects(backupAction({ ...summary, ...bad }, context), { status: 400 });
 }
 await assert.rejects(backupAction(summary, { ...context, one: async () => null }), { status: 404 });
+
+// Tables registered later are exported, and optional when inspecting an older file.
+sqlite.exec("CREATE TABLE late_table (org_id TEXT NOT NULL, id TEXT NOT NULL); INSERT INTO late_table VALUES ('org','x'),('other','y')");
+{
+  const { tables } = await (await backupAction({ action: 'backup_export' }, context)).json();
+  assert.ok(!Object.hasOwn(tables, 'late_table'));
+}
+assert.throws(() => registerBackupTable('bad; DROP', { columns: { org_id: 'text' }, key: ['org_id'] }), /invalid/);
+assert.throws(() => registerBackupTable('unscoped', { columns: { id: 'text' }, key: ['id'] }), /invalid/);
 
 const adapter = {
   prepare(sql) {
@@ -128,7 +141,7 @@ assert.deepEqual((await exportedResponse.json()).counts, expectedCounts);
 assert.equal((await processOffice(request(summary), adapter, admin)).status, 200);
 assert.equal((await processOffice(request({ action: 'backup_export' }, 'https://external.test'), adapter, admin)).status, 403);
 assert.equal((await processOffice(request({ action: 'backup_export' }), adapter, { id: 'other', email: 'other@test.com' })).status, 403);
-assert.equal((await processOffice(request({ ...summary, payload: 'x'.repeat(50000) }), adapter, admin)).status, 413);
+assert.equal((await processOffice(request({ ...summary, payload: 'x'.repeat(200000) }), adapter, admin)).status, 413);
 
 const browser = createContext({ manifest: backup, schema: preview.schema, document:{addEventListener(){}},TextEncoder,atob,originals });
 runInContext(readFileSync(new URL('../public/office/backup.js', import.meta.url), 'utf8'), browser);
@@ -171,3 +184,31 @@ assert.match(output.innerHTML, /파일 구조와 기관 ID가 일치합니다/);
 assert.equal(fileInput.disabled, false);
 assert.equal(button.disabled, false);
 console.log('PASS: backup permissions, tenant isolation, complete table snapshot, credential exclusion, read-only preview, row validation');
+
+// Last, because registration is global to the module.
+registerBackupTable('late_table', { columns: { org_id: 'text', id: 'text' }, key: ['id'] });
+const extended = await (await backupAction({ action: 'backup_export' }, context)).json();
+assert.deepEqual(extended.tables.late_table, [{ org_id: 'org', id: 'x' }]);
+assert.equal((await backupAction(summary, context)).status, 200);
+const lateSummary = await (await backupAction({ ...summary, counts: extended.counts }, context)).json();
+assert.ok(Object.hasOwn(lateSummary.schema.tables, 'late_table'));
+
+// Chunked originals are reassembled, and one response stops before 4MB of raw data.
+sqlite.exec("DELETE FROM document_attachments");
+const mb = 1024 * 1024, addFile = (id, size, doc = 'doc') => {
+  const bytes = Buffer.alloc(size, id);
+  sqlite.prepare('INSERT INTO document_attachments VALUES (?,?,?,?,?,?,?,?)').run(id, 'org', doc, id + '.txt', size, 'text/plain', '', time);
+  for (let at = 0, seq = 0; at < size; at += 512 * 1024, seq++) sqlite.prepare('INSERT INTO document_attachment_chunks VALUES (?,?,?,?)').run(id, 'org', seq, bytes.subarray(at, at + 512 * 1024).toString('base64'));
+  return bytes;
+};
+const sources = { a: addFile('a', 5 * mb), b: addFile('b', 2 * mb), c: addFile('c', 2 * mb), d: addFile('d', 1), e: addFile('e', 3) };
+addFile('f', 10, 'draft');
+const pages = [];
+for (let cursor = '', more = true; more;) {
+  const page = await (await backupAction({ action: 'backup_attachment_page', cursor }, context)).json();
+  for (const file of page.files) assert.ok(Buffer.from(file.content, 'base64').equals(sources[file.id]), file.id);
+  pages.push(page.files.map(file => file.id).join(''));
+  cursor = page.nextCursor; more = page.hasMore;
+}
+assert.deepEqual(pages, ['a', 'bc', 'de']);
+console.log('PASS: registered tables, chunk reassembly and 4MB archive pages');
