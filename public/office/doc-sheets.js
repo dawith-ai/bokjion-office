@@ -148,10 +148,14 @@ const erpSheets={
  '지출 결의':(d,lines)=>resolutionSheet(d,lines,true),
  '수입 결의':(d,lines)=>resolutionSheet(d,lines,false),
  '휴가 신청':(d,lines)=>{
-  const [,span,rest,...reason]=lines,m=/^(.+) ~ (.+)$/.exec(span||''),r=/^휴게 (\d+)분 \/ (\d+)년 연차 (\d+)분$/.exec(rest||'');if(!m||!r)return null;
+  const [,span,rest,...reason]=lines,m=/^(.+) ~ (.+)$/.exec(span||''),r=/^휴게 (\d+)분 \/ (?:(\d+)년 연차|(.+)) (\d+)분$/.exec(rest||'');if(!m||!r)return null;
   const many=/^쉬는 근무일 (\d+)일: (.+)$/.exec(reason[0]||'');if(many)reason.shift();
-  return sheetHead(d,'휴가 신청서')+kv([['신청인',name(d.author_id)],['직위',memberTitle(d.author_id)||roles[data.members?.find(x=>x.user_id===d.author_id)?.role]||''],['소속',sheetDept(d.author_id)],['종류',r[2]+'년 연차'],['시작',m[1]],['끝',m[2]],['쓰는 시간',sheetHours(+r[3])],['휴게시간',r[1]+'분'],...(many?[['쉬는 근무일',many[1]+'일 ('+many[2]+')',true]]:[]),['사유',reason.join('\n'),true],['문서번호',sheetNo(d),true]])+
+  const gone=(data.modules?.hr||[]).filter(x=>x.doc_id===d.id&&x.cancel_status==='approved');
+  return sheetHead(d,'휴가 신청서')+kv([['신청인',name(d.author_id)],['직위',memberTitle(d.author_id)||roles[data.members?.find(x=>x.user_id===d.author_id)?.role]||''],['소속',sheetDept(d.author_id)],['종류',r[3]||r[2]+'년 연차'],['시작',m[1]],['끝',m[2]],['쓰는 시간',sheetHours(+r[4])],['휴게시간',r[1]+'분'],...(many?[['쉬는 근무일',many[1]+'일 ('+many[2]+')',true]]:[]),['사유',reason.join('\n'),true],['문서번호',sheetNo(d),true],...(gone.length?[['취소된 날',gone.map(x=>dayLabel(x.work_date)).join(', ')+' (취소 결재 완료)',true]]:[])])+
    askLine('위와 같이 휴가를 신청합니다.',d,'신청인')+toOrg()},
+ '휴가 취소 신청':(d,lines)=>{
+  const [,from,time,days,...reason]=lines,origin=after(from,'원래 신청: '),t=/^(돌려받는 연차|취소하는 .+) (\d+)분$/.exec(time||''),day=/^취소하는 날 (\d+)일: (.+)$/.exec(days||'');if(origin===null||!t||!day)return null;
+  return sheetHead(d,'휴가 취소 신청서')+kv([['신청인',name(d.author_id)],['소속',sheetDept(d.author_id)],['원래 신청',origin,true],['취소하는 날',day[1]+'일 ('+day[2]+')',true],[t[1],sheetHours(+t[2])],['문서번호',sheetNo(d)],['취소 사유',reason.join('\n'),true]])+askLine('위와 같이 승인된 휴가를 취소합니다.',d,'신청인')+toOrg()},
  '초과근무 신청':(d,lines)=>overtimeSheet(d,lines,false),
  '초과근무 결과보고':(d,lines)=>overtimeSheet(d,lines,true),
  '근태 정정':(d,lines)=>{

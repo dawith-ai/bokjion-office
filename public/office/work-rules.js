@@ -8,6 +8,7 @@ const shiftMinutes=s=>shiftSpan(s)-s.breakMinutes;
 function orgWorkTab(s){
  const w=s.workHours,active=data.members.filter(m=>m.role!=='retired'),l=s.workLimit,r=s.leaveRule;
  const shiftRow=(x,i)=>'<fieldset class="rule-row"><legend>'+(x?esc(x.name):'새 근무조')+'</legend><input type="hidden" name="shiftId'+i+'" value="'+esc(x?.id||'')+'"><div class="form-grid"><label>이름<input name="shiftName'+i+'" maxlength="10" placeholder="예: 야간" value="'+esc(x?.name||'')+'"></label>'+ruleTimes('shift'+i,x||undefined)+'</div>'+(x?'<p class="muted">근무 '+hoursText(shiftMinutes(x))+(clockMinutes(x.end)<=clockMinutes(x.start)?', 다음 날 끝남':'')+'</p>':'')+'</fieldset>';
+ const kindRow=(x,i)=>'<fieldset class="rule-row"><legend>'+(x?esc(x.name):'새 휴가 종류')+'</legend><input type="hidden" name="kindId'+i+'" value="'+esc(x?.id||'')+'"><div class="form-grid"><label>이름<input name="kindName'+i+'" maxlength="20" placeholder="예: 장기근속휴가" value="'+esc(x?.name||'')+'"></label><label>1년 한도(일)<input type="number" name="kindLimit'+i+'" min="0" max="366" step="0.5" inputmode="decimal" value="'+esc(x?.limitDays||'')+'" placeholder="한도 없음"></label><label>급여<select name="kindPay'+i+'">'+[['','적지 않음'],['paid','유급'],['unpaid','무급']].map(([v,t])=>orgOption(v,t,(x?.pay||'')===v)).join('')+'</select></label><label>신청할 때 보일 안내<input name="kindNote'+i+'" maxlength="100" placeholder="예: 3일 넘으면 진단서를 보여 주세요" value="'+esc(x?.note||'')+'"></label></div></fieldset>';
  const people=active.filter(m=>!s.shiftWorkers.includes(m.user_id));
  const ownRow=(x,i)=>'<fieldset class="rule-row"><legend>'+(x?esc(name(x.userId)):'직원 추가')+'</legend><div class="form-grid"><label>직원<select name="own'+i+'user">'+orgOption('',x?'기관 근무시간으로 되돌리기':'고르세요',!x)+people.map(m=>orgOption(m.user_id,memberLabel(m.user_id),m.user_id===x?.userId)).join('')+'</select></label>'+ruleTimes('own'+i,x||w)+'</div><div class="rule-days" role="group" aria-label="근무하는 요일">'+weekDayNames.map((d,k)=>'<label><input type="checkbox" name="own'+i+'day'+(k+1)+'"'+((x?x.days:[1,2,3,4,5]).includes(k+1)?' checked':'')+'>'+d+'</label>').join('')+'</div></fieldset>';
  const own=s.memberHours.filter(x=>people.some(m=>m.user_id===x.userId));
@@ -21,6 +22,8 @@ function orgWorkTab(s){
   orgCheck('on','주간 한도를 알립니다',l.on,'직원 5명 미만 기관에는 1주 52시간 한도가 적용되지 않아 꺼도 됩니다.')+'<div class="form-grid"><label>한도(시간)<input type="number" name="hours" min="10" max="52" step="1" inputmode="numeric" required value="'+esc(l.hours)+'"></label><label>몇 시간 전부터 알릴지<input type="number" name="warnHours" min="0" max="12" step="1" inputmode="numeric" required value="'+esc(l.warnHours)+'"></label></div>','주간 한도 저장')+
  orgPanel('연차 기준','입사일로 연차를 계산할 때 씁니다. 이미 부여한 일수는 그대로 둡니다.','leaveRule',
   '<fieldset><legend>한 해를 세는 기준</legend>'+[['fiscal','1월 1일 기준','모든 직원의 연차를 1월 1일에 함께 관리합니다.'],['hire','입사일 기준','직원마다 입사한 날부터 1년씩 관리합니다. 입사일을 저장한 직원에게만 적용됩니다.']].map(([v,t,h])=>'<p><label class="rule-radio"><input type="radio" name="basis" value="'+v+'"'+(r.basis===v?' checked':'')+'>'+t+'</label><span class="muted">'+h+'</span></p>').join('')+'</fieldset><label>1년 넘게 일한 직원에게 더 주는 날(일)<input type="number" name="extraDays" min="0" max="15" step="0.5" inputmode="decimal" required value="'+esc(r.extraDays)+'"></label><p class="notice">연도 중간에 기준을 바꾸면 이미 쓴 연차가 다른 해로 셀 수 있습니다. 바꾼 뒤 연차 잔액을 확인하세요.</p>','연차 기준 저장')+
+ orgPanel('휴가 종류','연차를 깎지 않는 휴가입니다. 기관 규정에 맞게 이름과 한도를 정하세요. 휴가를 신청할 때 연차와 함께 고릅니다.','leaveTypes',
+  s.leaveTypes.map(kindRow).join('')+(s.leaveTypes.length<15?kindRow(null,s.leaveTypes.length):'')+'<p class="muted">처음에 들어 있는 다섯 가지는 예시입니다. 기관 규정에 없는 것은 이름을 비워 지우세요. 이미 올린 신청서는 그대로 남습니다.</p><p class="muted">이름만 고치면 올해 쓴 날을 이어서 셉니다. 다른 휴가로 바꿀 때는 지우고 새 칸에 적으세요.</p><p class="muted">한도는 쉬는 날을 뺀 근무일로 셉니다. 출산전후휴가처럼 쉬는 날까지 세는 휴가는 한도를 비우고 결재할 때 기간을 확인하세요. 한 번에 120일까지 신청하므로 더 긴 휴직은 나눠 올립니다.</p>','휴가 종류 저장')+
  orgPanel('교대 근무하는 직원','야간이나 주말에 돌아가며 일하는 직원입니다. 근무표에 적은 날만 근무로 셉니다. 연차는 기관 근무시간으로 계산하니 시간제라면 직접 고쳐 주세요.','shiftWorkers',
   '<fieldset><legend>직원 고르기</legend>'+active.map(m=>orgCheck('shift:'+m.user_id,memberLabel(m.user_id),s.shiftWorkers.includes(m.user_id))).join('')+'</fieldset>','교대 직원 저장')+
  orgPanel('근무조','주간, 야간처럼 근무표에 넣을 근무를 8개까지 정합니다. 끝나는 시각이 더 이르면 다음 날로 봅니다.','shifts',
@@ -33,6 +36,7 @@ function orgWorkTab(s){
 function workRuleValue(b){
  const rows=(prefix,make)=>{const out=[];for(let i=0;prefix+i+(prefix==='own'?'user':'')in b;i++){const x=make(i);if(x)out.push(x)}return out};
  if(b.section==='shifts')return rows('shiftName',i=>b['shiftName'+i].trim()&&{id:b['shiftId'+i]||'s'+Date.now().toString(36)+i,name:b['shiftName'+i].trim(),start:b['shift'+i+'start'],end:b['shift'+i+'end'],breakMinutes:Number(b['shift'+i+'break'])});
+ if(b.section==='leaveTypes')return rows('kindName',i=>b['kindName'+i].trim()&&{id:b['kindId'+i]||'k'+Date.now().toString(36)+i,name:b['kindName'+i].trim(),pay:b['kindPay'+i],limitDays:Number(b['kindLimit'+i]||0),note:b['kindNote'+i].trim()});
  if(b.section==='memberHours'){
   // 교대 근무자는 화면에 나오지 않으므로 전에 정한 시간을 그대로 둔다.
   const s=orgSettingsNow(),kept=s.memberHours.filter(x=>s.shiftWorkers.includes(x.userId)&&data.members.some(m=>m.user_id===x.userId&&m.role!=='retired'));
@@ -60,6 +64,10 @@ function workRuleProblem(section,value){
   const wrong=value.find(x=>!x.name||!/^\d{4}-\d\d-\d\d$/.test(x.date)||new Date(x.date+'T00:00:00Z').toJSON()?.slice(0,10)!==x.date);
   if(wrong)return '날짜를 읽지 못했습니다: '+wrong.date+'. 2027-01-01 새해 첫날처럼 적어 주세요.';
   if(twice(value.map(x=>x.date)))return '같은 날짜가 두 번 있습니다.';
+ }
+ if(section==='leaveTypes'){
+  if(value.some(x=>/연차/.test(x.name)))return '연차는 따로 계산합니다. 다른 이름을 넣어 주세요.';
+  if(twice(value.map(x=>x.name.replace(/\s/g,''))))return '같은 이름의 휴가 종류가 있습니다.';
  }
  if(section==='workLimit'&&value.warnHours>=value.hours)return '알림 시간은 한도보다 작아야 합니다.';
  return '';

@@ -129,6 +129,14 @@ test('local sign-in, invitations, office data, backup and session lifecycle over
       method:'POST',headers:{cookie:worker,origin:url,'Content-Type':'application/octet-stream'},
       body:'x'.repeat(5*1024*1024+1)
     })).status,413);
+    const stage = 'staged-' + 'a'.repeat(32), staged = new URLSearchParams({ org, attachment: 'upload', document: stage, filename: '진단서.png' });
+    const sent = await app('/api/office?' + staged, { method: 'POST', headers: { cookie: worker, origin: url, 'Content-Type': 'application/octet-stream' }, body: new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1]) });
+    assert.equal(sent.status, 201);
+    const adminId = (await (await api(admin, org)).json()).user.id;
+    const sick = await api(worker, org, { action: 'hr_submit', type: 'leave', leaveType: 'sick', workDate: '2027-03-08', endDate: '2027-03-09', reason: '병원', approvers: [adminId], files: { stage, count: 1 } });
+    assert.equal(sick.status, 201);
+    const sickFiles = await app('/api/office?' + new URLSearchParams({ org, attachment: 'list', document: (await sick.json()).id }), { headers: { cookie: admin } });
+    assert.deepEqual((await sickFiles.json()).attachments.map(x => x.filename), ['진단서.png']);
     const backup = await api(admin, org, { action: 'backup_export' });
     assert.equal(backup.status, 200);
     assert.equal((await backup.json()).tables.members.length, 2);

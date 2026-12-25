@@ -2,7 +2,7 @@
 const presetUi=(()=>{
  const menus={budget:'예산·지출',accounting:'회계',performance:'사업 실적',hr:'근태'};
  const facility={'':'없음','small-day':'소규모 이용시설',residential:'생활·거주시설',center:'센터·복지관'};
- const changeLabels={facilityType:'시설 유형',modules:'쓰는 메뉴',positions:'직위',docNumber:'문서번호',hiddenKinds:'숨기는 문서 종류',workHours:'근무시간',shifts:'근무조',workLimit:'주간 한도','approval.headUserId':'기관장','approval.selfFinal':'기관장 본인 결재'};
+ const changeLabels={facilityType:'시설 유형',modules:'쓰는 메뉴',positions:'직위',docNumber:'문서번호',hiddenKinds:'숨기는 문서 종류',workHours:'근무시간',shifts:'근무조',workLimit:'주간 한도',leaveTypes:'휴가 종류','approval.headUserId':'기관장','approval.selfFinal':'기관장 본인 결재'};
  const slotLabels={head:'기관장 자리',manager:'결재 관리자 자리',finance:'회계 담당 자리'};
  let list=null,loading=false,source=null,last=null;
 
@@ -14,6 +14,7 @@ const presetUi=(()=>{
   if(key==='docNumber')return (v.style==='ho'?'제0호 표기':'번호만')+', '+v.digits+'자리';
   if(key==='workHours')return v.start+'~'+v.end+', 휴게\u00a0'+v.breakMinutes+'분';
   if(key==='shifts')return v.map(s=>s.name+'\u00a0'+s.start+'~'+s.end).join(', ')||'없음';
+  if(key==='leaveTypes')return v.map(k=>k.name+(k.limitDays?'\u00a0'+k.limitDays+'일':'')).join(', ')||'연차만';
   if(key==='workLimit')return v.on?v.hours+'시간, '+v.warnHours+'시간 전부터':'알리지 않음';
   if(key==='approval.headUserId')return person(v);
   if(key==='approval.selfFinal')return v?'켬':'끔';
