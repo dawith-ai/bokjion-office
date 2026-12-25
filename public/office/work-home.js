@@ -11,7 +11,7 @@ function homeTodos(){
  if(unread)out.push(['공람','읽지 않은 참조·공람 문서 '+unread+'건','열어 보면 확인한 시각이 남습니다',btn('목록 보기','doc-scope','shared')]);
  for(const w of data.metricLinks?.waiting||[])out.push(['실적 반영',w.title,'승인됐지만 사업 실적에 아직 더해지지 않은 값 '+w.count+'건',btn('열어서 반영','doc',w.doc_id)]);
  for(const d of (data.drafts||[]).slice(0,3))out.push(['쓰던 문서',d.title||'제목 없음',date(d.updated_at)+' 저장',btn('이어 쓰기','edit-draft',d.id)]);
- return [...out,...hrTodos(),...serverBackupTodos()];
+ return [...out,...leaveNoticeTodos(),...hrTodos(),...serverBackupTodos()];
 }
 function homeProgress(docs){
  return docs.length?'<ul class="list">'+docs.slice(0,6).map(d=>{const n=d.approvers.length,now=d.approvers[d.step];return '<li><button class="doc" data-doc="'+esc(d.id)+'"><strong>'+esc(d.title)+'</strong><span class="progress" aria-hidden="true">'+d.approvers.map((_,i)=>'<i class="'+(i<d.step?'on':i===d.step?'now':'')+'"></i>').join('')+'</span><span class="muted">'+n+'단계 중 '+(d.step+1)+'단계 · '+esc(name(now))+'님이 볼 차례</span></button></li>'}).join('')+'</ul>':'<p class="empty">결재 중인 내 문서가 없습니다.</p>';
@@ -37,7 +37,7 @@ function renderWorkHome(box){
  delegationNotices()+startGuide()+
  '<div class="home-columns"><section class="panel"><div class="row"><h2>처리할 일</h2>'+(waiting>shown?'<button data-doc-scope="pending">결재 대기 전체 보기</button>':'')+'</div>'+
  (todos.length?'<ul class="list todo">'+todos.slice(0,12).map(([kind,title,meta,button])=>'<li><span class="todo-kind">'+kind+'</span><div><strong>'+esc(title)+'</strong><span class="muted">'+meta+'</span></div>'+button+'</li>').join('')+'</ul>':'<p class="empty">결재할 문서와 미뤄 둔 보고가 모두 끝났습니다.</p>')+'</section>'+
- '<div><section class="panel"><div class="row"><h2>내가 올린 문서</h2><button data-doc-scope="mine" class="doc-link">모두 보기</button></div>'+homeProgress(mine)+'</section>'+homeShortcuts()+'</div></div>'+startGuideFooter();
+ '<div><section class="panel"><div class="row"><h2>내가 올린 문서</h2><button data-doc-scope="mine" class="doc-link">모두 보기</button></div>'+homeProgress(mine)+'</section>'+homeShortcuts()+newsSetting()+'</div></div>'+startGuideFooter();
 }
 function flowClick(b){const d=b.dataset;
  if(d.setupTarget){if(!leaveComposer())return true;if(tab==='home'){fiscalYear=new Date(Date.now()+32400000).getUTCFullYear();projectFilter=''}show(d.setupTarget);const f=main.querySelector('form[data-action="'+d.setupForm+'"]');if(f){const detail=f.closest('details');if(detail)detail.open=true;f.scrollIntoView?.({block:'start'});f.querySelector('input,select')?.focus()}return true}

@@ -93,10 +93,10 @@ console.log('PASS: resolution approval, tenant and role gates, journal pairs, ra
 // Smoke-test the table calculations against real API rows with no browser dependency.
 const {runInNewContext}=await import('node:vm');
 const box={querySelector(){return {remove(){}}},querySelectorAll(){return []}};
-const scripts=['org-settings','modules','accounting'].map(x=>readFileSync('public/office/'+x+'.js','utf8')).join('\n');
+const scripts=['org-settings','modules','delegations','accounting','ledgers'].map(x=>readFileSync('public/office/'+x+'.js','utf8')).join('\n');
 runInNewContext(scripts+`
   fiscalYear=accYear=2024;accOrg=org;accFrom='2024-04-01';renderAccounting(box);`,{
-  box,org,tab:'accounting',document:{addEventListener(){}},data:await call('owner',org),
+  box,org,tab:'accounting',document:{addEventListener(){}},main:{querySelector(){return null}},data:await call('owner',org),
   roles:{},statuses:{},esc:String,name:String
 });
 assert.match(box.innerHTML,/<strong>5,000원<\/strong>/);

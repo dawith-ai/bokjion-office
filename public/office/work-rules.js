@@ -25,6 +25,8 @@ function orgWorkTab(s){
   '<fieldset><legend>직원 고르기</legend>'+active.map(m=>orgCheck('shift:'+m.user_id,memberLabel(m.user_id),s.shiftWorkers.includes(m.user_id))).join('')+'</fieldset>','교대 직원 저장')+
  orgPanel('근무조','주간, 야간처럼 근무표에 넣을 근무를 8개까지 정합니다. 끝나는 시각이 더 이르면 다음 날로 봅니다.','shifts',
   s.shifts.map(shiftRow).join('')+(s.shifts.length<8?shiftRow(null,s.shifts.length):'')+'<p class="muted">이름을 비우면 그 근무조를 지웁니다.</p>','근무조 저장')+
+ orgPanel('일정표에 휴가 보이기','승인된 휴가를 일정 화면에서 다른 직원에게도 보일지 정합니다. 켜도 이름과 시간만 보이고 사유는 나오지 않습니다.','calendar',
+  orgCheck('shareLeave','모든 직원에게 서로의 휴가를 보입니다',s.calendar?.shareLeave,'끄면 본인과 기관 관리자만 봅니다.'),'일정 설정 저장')+
  (s.shifts.length&&s.shiftWorkers.length?'<p>근무조를 정했습니다. '+btn('근무표 짜기','roster-open','1','primary')+'</p>':'');
 }
 // 폼 값을 서버가 받는 모양으로 바꾼다. 이 파일이 맡지 않는 칸이면 undefined.
@@ -38,6 +40,7 @@ function workRuleValue(b){
  }
  if(b.section==='holidays')return String(b.holidays||'').split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const m=/^(\d{4})[-.\/]\s*(\d{1,2})[-.\/]\s*(\d{1,2})\.?\s*(.*)$/.exec(x);return m?{date:m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'),name:m[4].trim()||'휴무'}:{date:x,name:''}});
  if(b.section==='workLimit')return {on:!!b.on,hours:Number(b.hours),warnHours:Number(b.warnHours)};
+ if(b.section==='calendar')return {shareLeave:!!b.shareLeave};
  if(b.section==='leaveRule')return {basis:b.basis,extraDays:Number(b.extraDays)};
 }
 function workRuleProblem(section,value){

@@ -1,4 +1,4 @@
-import { logo, seal } from './sample-images.mjs';
+import { logo, seal, stamp } from './sample-images.mjs';
 
 // 체험용 가상 기관. 인물·사업·금액은 모두 지어낸 것이다.
 export const people = [
@@ -44,6 +44,8 @@ export async function seed({ db, call, origin }) {
   for (const [p, title] of [[admin, '관장'], [lead, '팀장'], [staff, '사회복지사'], [staff2, '사회복지사']])
     await post(admin, { action: 'member_title_save', userId: p.id, title, expectedTitle: '' });
 
+  await post(lead, { action: 'stamp_save', image: stamp });
+
   const today = new Date(Date.now() + 32400000), year = today.getUTCFullYear(), month = today.getUTCMonth();
   const day = today.toISOString().slice(0, 10);
   const projects = {};
@@ -82,6 +84,22 @@ export async function seed({ db, call, origin }) {
   await spend(staff2, 'S02사업비 / 프로그램비보조금', 326000, '공부방 겨울 교구 구입', '보드게임 4종과 미술 재료. 아동 15명이 함께 씁니다.', [lead.id, admin.id]);
   await spend(staff, 'S01사업비 / 급식비후원금', 450000, '동지 팥죽 나눔 재료비', '어르신 120명분 팥죽 재료와 포장 용기입니다.', [lead.id, admin.id]);
 
+  // 장부에 보일 이월금, 수입, 지급까지 끝난 지출
+  await post(finance, { action: 'ledger_opening_save', year, before: [], rows: [{ fund: '보조금', amount: 1250000 }, { fund: '후원금', amount: 830000 }] });
+  await post(finance, { action: 'income_budget_save', year, before: [], rows: [{ fund: '보조금', account: '전년도 이월금', amount: 1250000 }, { fund: '보조금', account: '보조금 수입', amount: 74350000 },
+    { fund: '후원금', account: '전년도 이월금', amount: 830000 }, { fund: '후원금', account: '후원금 수입', amount: 7570000 }] });
+  for (const [code, fund, account, amount, party, title] of [['S01', '보조금', '보조금 수입', 18900000, '햇살구청', '4분기 운영 보조금'], ['S01', '후원금', '후원금 수입', 1500000, '햇살상인회', '경로식당 후원금']]) {
+    const income = await post(finance, { action: 'income_resolve', projectId: projects[code], receiptRef: year + '-' + account, party, plannedDate: day, account, fund, amount, title, reason: '입금 내역을 확인했습니다.', approvers: [admin.id] });
+    await approve(admin, income.id);
+    await post(finance, { action: 'income_receive', resolutionId: income.id, settlementDate: day });
+  }
+  const books = await spend(staff2, 'S02사업비 / 프로그램비보조금', 412000, '공부방 학습 교재 구입', '학년별 교재 15권입니다.', [lead.id]);
+  await approve(lead, books.id);
+  const { id: expenseId } = (await get(finance)).modules.expenses.find(e => e.doc_id === books.id);
+  const paid = await post(finance, { action: 'expense_resolve', expenseId, party: '햇살서점', approvers: [admin.id] });
+  await approve(admin, paid.id);
+  await post(finance, { action: 'expense_pay', id: expenseId, resolutionId: paid.id, settlementDate: day });
+
   const write = (person, kind, title, html, approvers) => post(person, { action: 'create_doc', kind, title, body: 'DWDOC1:' + html, approvers });
   const facts = values => '<table><tbody>' + Object.entries(values).map(([k, v]) => '<tr><th>' + k + '</th><td>' + v + '</td></tr>').join('') + '</tbody></table>';
   const minutes = await write(staff, '회의록', month + 1 + '월 복지사업팀 회의록',
@@ -104,6 +122,12 @@ export async function seed({ db, call, origin }) {
   await post(staff, { action: 'metric_link_set', docId: log.id, links: [{ metricId: metrics.S01, month: month + 1, value: 38 }] });
   await post(staff, { action: 'submit_draft', id: log.id, version: log.version ?? 1 });
   await post(staff, { action: 'doc_share_add', id: minutes.id, kind: 'view', userIds: [staff2.id, finance.id] });
+  const certificate = await post(staff2, { action: 'certificate_submit', kind: '재직증명서', duty: '공부방 운영', purpose: '은행 제출', submitTo: '', showPosition: true, approvers: [lead.id] });
+  await approve(lead, certificate.id);
+  const workday = count => { let days = 0; while (count) if (![0, 6].includes(new Date(later(++days)).getUTCDay())) count--; return later(days); };
+  for (const [title, ahead, startTime, endTime, place] of [['전체 직원회의', 1, '10:00', '11:00', '2층 회의실'], ['경로식당 위생 점검', 2, '14:00', '', '경로식당'], ['겨울방학 공부방 여는 날', 4, '', '', '공부방']])
+    await post(lead, { action: 'calendar_save', title, startDate: workday(ahead), startTime, endTime, place });
+  await post(admin, { action: 'leave_notice_send', round: 1, rows: [{ userId: staff2.id, minutes: 5 * 480 }] });
   await post(admin, { action: 'delegation_set', toUserId: lead.id, startDate: later(10), endDate: later(12), reason: '관장 연수' });
   return { org, projects, metrics, minutes: minutes.id, post, get, approve, day, month };
 }

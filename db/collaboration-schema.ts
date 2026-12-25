@@ -105,3 +105,56 @@ export const workRosters = sqliteTable("work_rosters", {
   workDate: text("work_date").notNull(),
   shiftId: text("shift_id").notNull(),
 }, t => [primaryKey({ columns: [t.orgId, t.userId, t.workDate] }), index("work_rosters_date").on(t.orgId, t.workDate)]);
+
+export const ledgerOpenings = sqliteTable("ledger_openings", {
+  orgId: text("org_id").notNull(),
+  year: integer("year").notNull(),
+  fund: text("fund").notNull(),
+  amount: integer("amount").notNull(),
+}, t => [primaryKey({ columns: [t.orgId, t.year, t.fund] })]);
+
+export const incomeBudgets = sqliteTable("income_budgets", {
+  orgId: text("org_id").notNull(),
+  year: integer("year").notNull(),
+  fund: text("fund").notNull(),
+  account: text("account").notNull(),
+  amount: integer("amount").notNull(),
+}, t => [primaryKey({ columns: [t.orgId, t.year, t.fund, t.account] })]);
+
+export const memberStamps = sqliteTable("member_stamps", {
+  orgId: text("org_id").notNull(),
+  userId: text("user_id").notNull(),
+  createdAt: text("created_at").notNull(),
+  image: text("image").notNull(),
+}, t => [primaryKey({ columns: [t.orgId, t.userId, t.createdAt] })]);
+
+export const leaveNotices = sqliteTable("leave_notices", {
+  id: text("id").primaryKey(),
+  orgId: text("org_id").notNull(),
+  userId: text("user_id").notNull(),
+  year: integer("year").notNull(),
+  round: integer("round").notNull(),
+  unusedMinutes: integer("unused_minutes").notNull(),
+  periodEnd: text("period_end").notNull(),
+  dates: text("dates").notNull(),
+  sentBy: text("sent_by").notNull(),
+  sentAt: text("sent_at").notNull(),
+  readAt: text("read_at"),
+  reply: text("reply"),
+  repliedAt: text("replied_at"),
+}, t => [index("leave_notices_member").on(t.orgId, t.userId)]);
+
+export const calendarEvents = sqliteTable("calendar_events", {
+  id: text("id").primaryKey(),
+  orgId: text("org_id").notNull(),
+  title: text("title").notNull(),
+  startDate: text("start_date").notNull(),
+  endDate: text("end_date").notNull(),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  place: text("place").notNull(),
+  createdBy: text("created_by").notNull(),
+  version: integer("version").notNull(),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, t => [index("calendar_events_date").on(t.orgId, t.startDate)]);
