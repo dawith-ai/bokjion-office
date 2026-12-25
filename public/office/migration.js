@@ -2,17 +2,19 @@
 // 서버는 300행씩 받으므로 긴 표는 나누어 보내고, 화면의 행 번호는 항상 원본 표의 행 번호다.
 const migMonths=Array.from({length:12},(_,i)=>i+1);
 // [키, 표준 열 이름, 다른 이름, {required, number}]
-const migCode=['code','사업코드',['코드','사업번호','프로그램코드'],{required:true}];
+const migCode=['code','사업코드',['코드','사업번호','프로그램코드'],{ask:'사업코드 (없으면 번호를 붙임)'}];
+// 예산과 실적은 사업코드가 없으면 사업명으로 사업을 찾는다.
+const migCodeOrName=['code','사업코드',[...migCode[2],'사업명','사업','프로그램명','프로그램'],{required:true,ask:'사업코드 또는 사업명'}];
 const migTypes={
  projects:{label:'사업 목록',tab:'erp',key:['code'],keyLabel:'사업코드가',total:['code','name'],
-  note:'담당자는 이름이나 이메일로 적으면 됩니다.',example:['S001','경로식당',''],
+  note:'담당자는 이름이나 이메일로 적으면 됩니다. 사업코드 열이 없으면 S001부터 번호를 붙입니다.',example:['S001','경로식당',''],
   fields:[migCode,['name','사업명',['사업','프로그램','프로그램명'],{required:true}],['owner','담당자',['담당','담당자명','담당자이메일','담당자ID','책임자'],{}]]},
  budgets:{label:'예산 편성',tab:'budget',key:['code','account','fund'],keyLabel:'사업코드·예산과목·재원이',total:['code','account','fund'],
-  note:'같은 연도의 사업 목록을 먼저 등록하세요. 금액은 원 단위로 등록합니다.',example:['S001','급식비','보조금',12000000],
-  fields:[migCode,['account','예산과목',['과목','목','세목','계정과목'],{required:true}],['fund','재원',['재원구분','예산구분'],{required:true}],['amount','본예산',['예산액','예산','편성액','당초예산','금액'],{required:true,number:true}]]},
+  note:'같은 연도의 사업 목록을 먼저 등록하세요. 사업코드가 없으면 사업명으로 찾습니다. 금액은 원 단위로 등록합니다.',example:['S001','급식비','보조금',12000000],
+  fields:[migCodeOrName,['account','예산과목',['과목','목','세목','계정과목'],{required:true}],['fund','재원',['재원구분','예산구분'],{required:true}],['amount','본예산',['예산액','예산','편성액','당초예산','금액'],{required:true,number:true}]]},
  metrics:{label:'월별 목표·실적',tab:'performance',key:['code','name'],keyLabel:'사업코드·성과지표가',total:['code','name'],
-  note:'같은 연도의 사업 목록을 먼저 등록하세요. 빈 칸은 0으로 등록합니다.',example:['S001','연인원','명',...Array(12).fill(100),...Array(12).fill(0)],
-  fields:[migCode,['name','성과지표',['지표','지표명','실적항목'],{required:true}],['unit','단위',[],{required:true}],
+  note:'같은 연도의 사업 목록을 먼저 등록하세요. 사업코드가 없으면 사업명으로 찾습니다. 빈 칸은 0으로 등록합니다.',example:['S001','연인원','명',...Array(12).fill(100),...Array(12).fill(0)],
+  fields:[migCodeOrName,['name','성과지표',['지표','지표명','실적항목'],{required:true}],['unit','단위',[],{required:true}],
    ...migMonths.map(n=>['plan'+n,n+'월목표',[n+'월계획','목표'+n+'월','계획'+n+'월'],{number:true}]),
    ...migMonths.map(n=>['actual'+n,n+'월실적',[n+'월','실적'+n+'월'],{number:true}])]},
  staff:{label:'직원 초대',tab:'members',key:['email'],keyLabel:'이메일이',total:[],
@@ -61,41 +63,59 @@ function migNumber(v){
  const s=String(v??'').replace(/[\s,원명일회₩]/g,'');
  return !s?null:s==='-'?0:/^\d+(\.\d+)?(e\+?\d+)?$/i.test(s)?Number(s):NaN;
 }
-const migTotal=v=>/^(총?합계|소계|총계|계)$/.test(migNorm(v));
+// 예산 표만 '사무비 소계'처럼 이름이 붙은 줄도 합계로 본다. 성과지표에는 '이용인원 합계'가 실제로 있다.
+const migTotal=(v,named)=>(named?/^계$|(합계|소계|총계)$/:/^(총?합계|소계|총계|계)$/).test(migNorm(v).replace(/[[\]<>〈〉【】]/g,''));
 function migKey(type,d){return JSON.stringify(migTypes[type].key.map(k=>['email','member'].includes(k)?String(d[k]).toLowerCase():d[k]))}
 function migDuplicates(type,records){
  const seen=new Map(),errors=[];
  for(const r of records){const k=migKey(type,r.data);if(seen.has(k))errors.push({row:r.row,message:seen.get(k)+'행과 '+migTypes[type].keyLabel+' 같습니다.'});else seen.set(k,r.row)}
  return errors;
 }
-function migBuild({rows,header,map,type,ownerId='',done=new Set()}){
+// 병합된 칸은 첫 줄에만 값이 있다. 제목 아래에서 세로로 병합한 칸은 그 값으로 읽는다.
+function migMerged(merges,header){
+ const from=new Map();
+ for(const [col,top,bottom] of merges||[])if(top>header)for(let i=top+1;i<=bottom;i++)from.set(i+','+col,top);
+ return from;
+}
+// existing은 그 연도에 이미 있는 사업 [{code,name}]이다.
+function migBuild({rows,header,map,type,ownerId='',done=new Set(),merges=[],existing=[]}){
  const {fields,total}=migTypes[type],missing=fields.filter(([k,,,o])=>o.required&&map[k]===undefined).map(x=>x[1]);
  if(missing.length)throw Error('필수 열을 연결하세요: '+missing.join(', '));
  const used=new Map();
  for(const [k,label] of fields)if(map[k]!==undefined){if(used.has(map[k]))throw Error('같은 열을 두 항목에 연결했습니다: '+used.get(map[k])+', '+label);used.set(map[k],label)}
  if(type==='metrics'&&!fields.some(([k,,,o])=>o.number&&map[k]!==undefined))throw Error('월별 목표나 실적 열을 하나 이상 연결하세요.');
- const good=[],errors=[],skipped=[];let count=0;
+ const good=[],errors=[],skipped=[],merged=migMerged(merges,header);let count=0,filled=0,serial=0;
+ const numbered=type==='projects'&&map.code===undefined,codes=new Set(existing.map(x=>x.code)),plain=v=>migText(v).replace(/ /g,''),names=new Map(existing.map(x=>[plain(x.name),'이미 등록된 사업과']));
+ const nextCode=()=>{let c;do c='S'+String(++serial).padStart(3,'0');while(codes.has(c));return c};
  for(let i=header+1;i<rows.length;i++){
   const source=rows[i],row=i+1,d={},bad=[];
   if(migBlank(source)||done.has(row))continue;
   const cell=k=>map[k]===undefined?'':migText(source[map[k]]);
-  if(total.length&&(total.some(k=>migTotal(cell(k)))||total.every(k=>!cell(k)))){skipped.push(row);continue}
+  // 금액까지 채우면 같은 돈을 두 번 세므로 글자 칸만 채운다.
+  const text=k=>cell(k)||migText(rows[merged.get(row-1+','+map[k])]?.[map[k]]);
+  // 연결하지 않은 순번 열에 '합계'라고 적은 줄도 합계다.
+  if(migTotal(source.find(x=>migText(x)))||total.length&&(total.some(k=>migTotal(text(k),type==='budgets'))||total.every(k=>!text(k)))){skipped.push(row);continue}
   if(++count>migMaxRows)throw Error('한 번에 5,000행까지 가져올 수 있습니다. 표를 나누어 주세요.');
   for(const [k,label,,o] of fields){
-   const v=cell(k);
-   if(!o.number){d[k]=v;if(o.required&&!v)bad.push(label+' 칸이 비어 있습니다.'+(total.length?' 병합된 셀이면 병합을 풀고 칸마다 채워 주세요.':''));continue}
+   const v=o.number?cell(k):text(k);
+   if(!o.number){d[k]=v;if(v&&!cell(k))filled++;if((o.required||k==='code'&&!numbered)&&!v)bad.push(label+' 칸이 비어 있습니다.'+(total.length?' 병합된 셀이면 병합을 풀고 칸마다 채워 주세요.':''));continue}
    const n=migNumber(v);
    if(n===null){if(o.required)bad.push(label+' 칸이 비어 있습니다.');d[k]=0}
    else if(Number.isNaN(n)||k!=='days'&&!Number.isSafeInteger(n))bad.push(label+'에 0 이상의 '+(k==='days'?'숫자':'정수')+'를 적어 주세요. (현재 값: '+v.slice(0,30)+')');
    else d[k]=n;
   }
   if(bad.length){errors.push({row,message:bad.join(' ')});continue}
+  if(numbered){
+   const same=names.get(plain(d.name));
+   if(same){errors.push({row,message:same+' 사업명이 같습니다. 다른 사업이면 사업코드 열을 넣어 구분해 주세요.'});continue}
+   names.set(plain(d.name),row+'행과');d.code=nextCode();
+  }
   if(type==='projects')d.owner=d.owner||ownerId;
   if(type==='staff')d.role=d.role||'일반 직원';
   good.push({row,data:type==='metrics'?{code:d.code,name:d.name,unit:d.unit,plan:migMonths.map(n=>d['plan'+n]),actual:migMonths.map(n=>d['actual'+n])}:d});
  }
  const twice=migDuplicates(type,good),out=new Set(twice.map(e=>e.row));
- return {records:good.filter(r=>!out.has(r.row)),errors:[...errors,...twice].sort((a,b)=>a.row-b.row),skipped};
+ return {records:good.filter(r=>!out.has(r.row)),errors:[...errors,...twice].sort((a,b)=>a.row-b.row),skipped,filled,numbered};
 }
 // 서버 한도는 글자 수와 바이트 수 양쪽에 걸린다. 한글은 3바이트로 센다.
 const migBytes=v=>{const s=JSON.stringify(v);return s.length+s.replace(/[\x00-\x7f]/g,'').length*2};
@@ -145,7 +165,7 @@ const migForm=()=>document.querySelector('form[data-action="migration_preview"]'
 const migPart=(f,name)=>f.querySelector('[data-migration-'+name+']');
 function migFocus(box){const h=box.querySelector('h3');if(h){h.tabIndex=-1;h.focus({preventScroll:true});box.scrollIntoView({block:'start'})}}
 function migClearCheck(f){mig.ready=null;mig.errors=[];migPart(f,'result').innerHTML='';migPart(f,'message').innerHTML=''}
-function migRowList(rows){return rows.slice(0,10).map(n=>n+'행').join(', ')+(rows.length>10?' 등':'')}
+function migSkipped(rows,list){return list.slice(0,10).map(n=>n+'행 '+(migText(rows[n-1].find(x=>migText(x)&&Number.isNaN(migNumber(x)))).slice(0,20)||'이름 없음')).join(', ')+(list.length>10?' 등':'')}
 function migChooseSheet(type,sheet){
  const scores=mig.sheets.map(s=>migScore(s.rows,migGuessHeader(s.rows,type),type));
  mig.sheet=sheet??scores.indexOf(Math.max(...scores));mig.header=migGuessHeader(mig.sheets[mig.sheet].rows,type);
@@ -160,7 +180,7 @@ function migRenderMap(f){
  const rows=mig.sheets[mig.sheet].rows,head=migHeader(rows,mig.header),width=rows.slice(0,50).reduce((n,r)=>Math.max(n,r.length),0);
  const columns=Array.from({length:width},(_,i)=>i).filter(i=>head[i]||rows.slice(mig.header+1,mig.header+50).some(r=>migText(r[i])));
  const option=(value,text,on)=>'<option value="'+value+'"'+(on?' selected':'')+'>'+esc(text)+'</option>';
- const pick=([key,label,,o])=>'<div><label>'+label+(o.required?' (필수)':'')+'<select name="map_'+key+'" data-migration-field="'+key+'">'+option('','연결 안 함',mig.map[key]===undefined)+columns.map(i=>option(i,migColumn(i)+' · '+(head[i].slice(0,30)||'이름 없음'),mig.map[key]===i)).join('')+'</select></label><small data-migration-sample="'+key+'">'+esc(migSample(key))+'</small></div>';
+ const pick=([key,label,,o])=>'<div><label>'+(o.ask||label)+(o.required?' (필수)':'')+'<select name="map_'+key+'" data-migration-field="'+key+'">'+option('','연결 안 함',mig.map[key]===undefined)+columns.map(i=>option(i,migColumn(i)+' · '+(head[i].slice(0,30)||'이름 없음'),mig.map[key]===i)).join('')+'</select></label><small data-migration-sample="'+key+'">'+esc(migSample(key))+'</small></div>';
  const fields=migTypes[type].fields,months=type==='metrics'?fields.filter(x=>x[3].number):[],main=fields.filter(x=>!months.includes(x)),linked=months.filter(x=>mig.map[x[0]]!==undefined).length;
  box.innerHTML='<h3>3. 열 연결</h3><p class="muted">복지온 항목마다 내 표의 어느 열인지 골라 주세요. 이름이 비슷한 열은 미리 연결해 두었습니다.</p>'
  +(type==='budgets'&&migThousand(rows,mig.header)?'<p class="notice">표에 천원·백만원 단위 표시가 있습니다. 금액은 적힌 숫자 그대로 원으로 등록되니, 원 단위로 바꾼 뒤 가져오세요.</p>':'')
@@ -183,7 +203,10 @@ async function migLoad(file,text){
  if(file&&!xlsx&&!/\.(csv|tsv|txt)$/i.test(file.name))throw Error('xlsx, csv, tsv, txt 파일만 가져올 수 있습니다.');
  if(xlsx&&typeof XlsxLite==='undefined')throw Error('엑셀 읽기 모듈을 불러오지 못했습니다. CSV로 저장해 올려 주세요.');
  if(file?file.size>(xlsx?5242880:1048576):text.length>1048576)throw Error(xlsx?'엑셀 파일은 5MB까지 올릴 수 있습니다.':'1MB까지 가져올 수 있습니다. 표를 나누어 주세요.');
- const sheets=xlsx?await XlsxLite.read(await file.arrayBuffer()):[{name:file?file.name:'붙여넣은 표',rows:migCsv(file?migDecode(await file.arrayBuffer()):text)}];
+ const bytes=file&&await file.arrayBuffer();
+ // 암호를 건 xlsx와 이름만 바꾼 xls는 옛 오피스 꾸러미(D0 CF 11 E0)로 시작한다.
+ if(xlsx&&[208,207,17,224].every((x,i)=>new Uint8Array(bytes)[i]===x))throw Error('암호가 걸렸거나 오래된 엑셀 파일입니다. 엑셀에서 암호를 풀고 "Excel 통합 문서(.xlsx)"로 다시 저장해 주세요.');
+ const sheets=xlsx?await XlsxLite.read(bytes):[{name:file?file.name:'붙여넣은 표',rows:migCsv(file?migDecode(bytes):text)}];
  const filled=sheets.filter(s=>s.rows.filter(r=>!migBlank(r)).length>1);
  if(!filled.length)throw Error('열 이름과 자료가 함께 있는 표를 찾지 못했습니다.');
  return filled;
@@ -201,18 +224,22 @@ function migrationRead(f){return migBusy(f,'message',async live=>{
  const sheets=await migLoad(f.elements.migrationFile.files[0],f.elements.migrationText.value);if(!live())return;
  mig.sheets=sheets;migChooseSheet(f.elements.type.value);migRenderMap(f);migFocus(migPart(f,'map'));
 })}
+const migProject=code=>esc(code+' '+(data.modules.projects.find(p=>p.code===code&&Number(p.year)===mig.ready.year)?.name||''));
 const migShow={
  projects:[['사업코드','사업명','담당자'],r=>[esc(r.code),esc(r.name),esc(name(r.ownerId))]],
- budgets:[['사업코드','예산과목','재원','본예산(원)'],r=>[esc(r.code),esc(r.account),esc(r.fund),fmt(r.amount)]],
- metrics:[['사업코드','성과지표','단위','연간 목표','연간 실적'],r=>[esc(r.code),esc(r.name),esc(r.unit),fmt(sum(r.plan)),fmt(sum(r.actual))]],
+ budgets:[['사업','예산과목','재원','본예산(원)'],r=>[migProject(r.code),esc(r.account),esc(r.fund),fmt(r.amount)]],
+ metrics:[['사업','성과지표','단위','연간 목표','연간 실적'],r=>[migProject(r.code),esc(r.name),esc(r.unit),fmt(sum(r.plan)),fmt(sum(r.actual))]],
  staff:[['이메일','역할','부서'],r=>[esc(r.email),esc(roles[r.role]),esc(r.department||'미배정')]],
  leave:[['직원','연차일수'],r=>[esc(name(r.member)),esc(r.days)+'일']]
 };
 function migrationCheck(f){return migBusy(f,'result',async live=>{
  migClearCheck(f);const type=f.elements.type.value,year=Number(f.elements.year.value),out=migPart(f,'result');
  if(type!=='staff'&&!(Number.isInteger(year)&&year>=2000&&year<=2100))throw Error('회계연도를 네 자리로 적어 주세요.');
- const built=migBuild({rows:mig.sheets[mig.sheet].rows,header:mig.header,map:mig.map,type,ownerId:f.elements.ownerId.value,done:mig.done});
- const skipped=built.skipped.length?'<p class="muted">합계·소계이거나 항목 이름이 빈 '+built.skipped.length+'행은 뺐습니다. ('+migRowList(built.skipped)+')</p>':'',done=mig.done.size?'<p class="muted">이미 등록한 '+fmt(mig.done.size)+'행은 다시 등록하지 않습니다.</p>':'';
+ // 다른 사람이나 끊긴 요청이 먼저 등록한 사업까지 보고 번호와 이름을 견준다.
+ if(['projects','budgets','metrics'].includes(type)){const fresh=await api();if(!live())return;if(fresh.modules)data.modules=fresh.modules}
+ const sheet=mig.sheets[mig.sheet],existing=data.modules.projects.filter(x=>Number(x.year)===year);
+ const built=migBuild({rows:sheet.rows,merges:sheet.merges,existing,header:mig.header,map:mig.map,type,ownerId:f.elements.ownerId.value,done:mig.done});
+ const skipped=(built.skipped.length?'<p class="muted">합계·소계이거나 항목 이름이 빈 '+built.skipped.length+'행은 뺐습니다. 등록할 자료가 섞였는지 확인하세요: '+esc(migSkipped(sheet.rows,built.skipped))+'</p>':'')+(built.filled?'<p class="muted">병합된 칸 '+fmt(built.filled)+'개는 병합한 첫 칸의 값으로 읽었습니다.</p>':'')+(built.numbered?'<p class="notice">사업코드 열을 연결하지 않아 번호를 새로 붙였습니다. 표에 코드가 있으면 3번에서 그 열을 연결한 뒤 다시 검증하세요.</p>':''),done=mig.done.size?'<p class="muted">이미 등록한 '+fmt(mig.done.size)+'행은 다시 등록하지 않습니다.</p>':'';
  if(!built.records.length&&!built.errors.length)throw Error('가져올 자료 행이 없습니다. 열 이름이 있는 줄을 다시 골라 주세요.');
  out.innerHTML='<p role="status">자료를 확인하고 있습니다.</p>';
  const checked=await migPreview(async b=>{if(!live())throw Error('화면이 바뀌어 검증을 멈췄습니다.');return api(b)},type,year,built,(n,all)=>{if(live())out.firstChild.textContent=fmt(n)+' / '+fmt(all)+'행을 확인했습니다.'});
@@ -273,7 +300,7 @@ function migrationChanged(f,field){
  const key=field.dataset.migrationField;
  if(field.name==='type'){migrationTypeChanged(f);return}
  if(['migrationFile','migrationText'].includes(field.name)){mig=migFresh();migRenderMap(f)}
- else if(field.name==='year')mig.done=new Set();
+ else if(field.name==='year')mig.done=new Set()
  else if(field.name==='migrationSheet'){mig.done=new Set();migChooseSheet(f.elements.type.value,Number(field.value));migRenderMap(f);f.elements.migrationSheet.focus()}
  else if(field.name==='migrationHeader'){mig.header=Number(field.value);mig.map=migAutoMap(migHeader(mig.sheets[mig.sheet].rows,mig.header),f.elements.type.value);migRenderMap(f);f.elements.migrationHeader.focus()}
  else if(key){if(field.value==='')delete mig.map[key];else mig.map[key]=Number(field.value);f.querySelector('[data-migration-sample="'+key+'"]').textContent=migSample(key)}

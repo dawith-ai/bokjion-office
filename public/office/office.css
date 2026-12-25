@@ -359,3 +359,4 @@ body:has(.layout) .office-footer{padding-left:calc(var(--side) + 32px)}
 @media(max-width:700px){#news:not(:empty){left:16px;right:16px;top:calc(var(--bar) + 8px)}}
 .cal-detail{width:min(420px,calc(100vw - 32px));margin:auto;padding:20px 22px;border:1px solid var(--line-2);border-radius:8px;color:var(--ink)}.cal-detail::backdrop{background:rgb(0 0 0/.35)}.cal-detail h3{margin:0;overflow-wrap:anywhere}.cal-detail dl{margin:14px 0 18px}.cal-detail dl div{display:grid;grid-template-columns:84px 1fr;padding:4px 0}.cal-detail dt{color:var(--ink-2)}.cal-detail dd{margin:0;overflow-wrap:anywhere}
 .clock dd{white-space:nowrap}@media(max-width:760px){.clock:has([data-leave-open]){flex-wrap:wrap}.clock:has([data-leave-open]) dl{flex-basis:100%}.clock [data-leave-open],.clock [data-leave-open]+button{flex:1 1 130px}}
+.flat-stats>div{min-width:0}.flat-stats strong{overflow-wrap:anywhere;white-space:normal}
