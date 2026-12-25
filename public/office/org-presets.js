@@ -51,7 +51,7 @@ const presetUi=(()=>{
   const added=(title,names)=>'<h4>'+title+'</h4>'+(names.length?'<ul class="list">'+names.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>':'<p class="muted">추가할 것이 없습니다.</p>');
   const skipped=[...p.departments.skip.map(name=>({name,reason:'같은 이름의 부서가 있습니다.'})),...p.templates.skip];
   return '<form class="workform" data-action="preset_apply"><h3>적용 전 확인</h3>'+
-   (rows?'<div class="table-scroll"><table><thead><tr><th scope="col">항목</th><th scope="col">지금</th><th scope="col">적용 후</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="muted">바뀌는 설정이 없습니다.</p>')+
+   (rows?'<div class="table-scroll" tabindex="0" role="region" aria-label="표 가로 스크롤"><table><thead><tr><th scope="col">항목</th><th scope="col">지금</th><th scope="col">적용 후</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="muted">바뀌는 설정이 없습니다.</p>')+
    added('추가할 부서',p.departments.add)+added('추가할 양식',p.templates.add)+skipList(skipped)+
    (slots?'<fieldset class="workform"><legend>결재 자리</legend>'+slots+(p.slots.some(s=>s.candidates.length>1)?'<p class="muted">자리를 고르지 않으면 그 양식은 건너뜁니다.</p>':'')+'</fieldset>':'')+
    '<fieldset class="workform"><legend>적용할 것</legend>'+[['settings','설정'],['departments','부서'],['templates','양식']].map(([k,v])=>'<label><input type="checkbox" name="part_'+k+'" checked> '+v+'</label>').join('')+'</fieldset>'+

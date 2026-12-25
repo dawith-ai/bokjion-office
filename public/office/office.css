@@ -35,7 +35,7 @@ header{position:sticky;top:0;z-index:20;height:var(--bar);display:flex;align-ite
 .brand-text strong{font-size:20px;font-weight:750;letter-spacing:-.03em}
 .brand-text small{font-size:12px}
 .headlinks{display:flex;align-items:center;gap:18px;font-size:14px}
-.headlinks a{color:var(--ink-2);text-decoration:none}.headlinks a:hover{color:var(--ink);text-decoration:underline}
+.headlinks a,.office-footer a{display:inline-flex;align-items:center;min-height:32px}.headlinks a{color:var(--ink-2);text-decoration:none}.headlinks a:hover{color:var(--ink);text-decoration:underline}
 
 /* 알림 */
 #notice{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;max-width:min(560px,calc(100vw - 32px))}

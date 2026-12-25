@@ -29,7 +29,7 @@ const roleOptions=Object.entries(roles).filter(([k])=>k!=='admin'&&k!=='retired'
 let manyOrgs=false;
 function renderBrand(){
  const brand=document.querySelector?.('.brand');if(!brand?.dataset)return;
- brand.innerHTML=(org&&orgLogoHtml(36)||'<img src="/brand/icon-192.png" alt="" width="36" height="36">')+'<span class="brand-text"><strong>'+esc(org?data.organization.name:'복지온')+'</strong><small>'+(org?'복지온':'by Dawith')+'</small></span>';
+ brand.innerHTML=(org&&orgLogoHtml(36)||'<img src="/brand/icon-192.png" alt="" width="36" height="36">')+'<span class="brand-text"><strong>'+esc(org?data.organization.name:'복지온')+'</strong><small>'+(org?'복지온':'by Dawith')+'</small></span><span class="sr-only"> 홈</span>';
 }
 async function load(){try{data=await api();if(!org&&!chooseOrg&&data.organizations?.length===1&&!data.invitations?.length){openOrg(data.organizations[0].id);return}
  if(!org)manyOrgs=data.organizations?.length>1;serverDocList=null;detailDoc=null;document.getElementById('logout').hidden=false;inviteLinkSupported().then(ok=>{const link=document.getElementById('password');if(link)link.hidden=!ok});applyOrgTheme();renderBrand();render()}catch(e){main.innerHTML='<h1>기관 업무공간</h1><div class="panel"><p>'+esc(e.message)+'</p><div class="actions">'+(e.status===401?'<a class="button primary" href="/signin-with-chatgpt?return_to=/office/index.html" target="_top">로그인</a>':'<button onclick="load()">다시 시도</button>')+'<a class="button" href="/demo/index.html">전체 기능 체험판</a></div></div>'}}

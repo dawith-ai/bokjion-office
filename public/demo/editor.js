@@ -57,7 +57,7 @@ const DawithEditor=(()=>{
     '예산변경':['변경 목적','변경 전후 예산','산출 근거']
   };
   const template=kind=>(forms[kind]||forms['일반 기안']).map((v,i)=>'<h3>'+(i+1)+'. '+escape(v)+'</h3><p><br></p>').join('');
-  function tool(label,cmd,icon=label){return '<button type="button" data-cmd="'+cmd+'" title="'+escape(label)+'" aria-label="'+escape(label)+'">'+escape(icon)+'</button>'}
+  function tool(label,cmd,icon=label){return '<button type="button" data-cmd="'+cmd+'" title="'+escape(label)+'"'+(/[가-힣]{2}/.test(icon)?'':' aria-label="'+escape(label)+'"')+'>'+escape(icon)+'</button>'}
   function field(value='',kind='일반 기안'){
     return '<div class="dawith-editor" data-kind="'+escape(kind)+'"><div class="doc-toolbar" role="toolbar" aria-label="문서 편집">'+
     tool('실행 취소','undo','↶')+tool('다시 실행','redo','↷')+'<span class="tool-divider"></span>'+

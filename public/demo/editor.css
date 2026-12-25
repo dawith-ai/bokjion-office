@@ -21,7 +21,7 @@
 .doc-edit-area [data-page-break=true],.doc-rendered [data-page-break=true]{border-top:1px dashed #849487;margin:24px 0;height:0;position:relative}
 .doc-edit-area [data-page-break=true]::after,.doc-rendered [data-page-break=true]::after{content:"쪽 나누기";position:absolute;top:-10px;right:0;background:#fff;padding:0 6px;color:#68776b;font-size:12px}
 .doc-paper{min-height:510px}.doc-edit-area{min-height:430px}
-.doc-toolbar{position:relative}.doc-toolbar button{min-height:36px}
+.doc-toolbar{position:relative}.doc-toolbar button{min-height:36px;min-width:32px}
 .doc-rendered table thead{display:table-header-group}
 @media(max-width:700px){.doc-paper{min-height:400px}.doc-edit-area{min-height:330px}.doc-toolbar{flex-wrap:wrap;overflow:visible;gap:2px 3px}.doc-toolbar button{min-height:44px;padding:4px 7px}.tool-divider{display:none}}
 @media print{.doc-edit-area [data-page-break=true],.doc-rendered [data-page-break=true]{break-after:page;border:0;margin:0;height:0}.doc-edit-area [data-page-break=true]::after,.doc-rendered [data-page-break=true]::after{display:none}.doc-rendered h2,.doc-rendered h3{break-after:avoid}.doc-rendered p{orphans:2;widows:2}}
