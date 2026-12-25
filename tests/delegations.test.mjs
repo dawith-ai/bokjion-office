@@ -176,3 +176,25 @@ test('who may set a deputy, and what is refused', async t => {
   const elsewhere = await o.read('chief', 'other');
   assert.equal(elsewhere.delegations.length, 0);
 });
+
+test('losing the approver role ends a delegation for good', async t => {
+  const o = office(t); await o.set('head');
+  await o.service('admin', { action: 'member_retire', userId: 'chief', expectedRole: 'manager' });
+  await o.service('admin', { action: 'member_restore', userId: 'chief', role: 'manager' });
+  const id = await o.write('worker', ['head']);
+  await o.service('chief', { action: 'approve', id, version: 1 }, 403);
+  assert.ok(o.get('SELECT cancelled_at FROM approval_delegations').cancelled_at);
+  assert.match(o.get("SELECT detail FROM audit WHERE action='대결자 지정 취소'").detail, /^chief · /);
+});
+
+test('shift workers are staff of this institution and get no weekday forecast on requests', async t => {
+  const o = office(t), save = (value, status, version = 0) => o.service('admin', { action: 'org_settings_save', section: 'shiftWorkers', version, value }, status);
+  await save(['nobody'], 400);
+  await save(['worker'], 200);
+  const ask = { action: 'hr_submit', type: 'overtime', workDate: day(1), start: '18:00', end: '20:00', breakMinutes: 0, reason: '행사', approvers: ['head'] };
+  const body = async who => { const { id } = await o.service(who, ask, 201); return o.get('SELECT body FROM documents WHERE id=?', id).body; };
+  assert.doesNotMatch(await body('worker'), /그 주 예상 근무/);
+  assert.match(await body('money'), /그 주 예상 근무 \d+분/);
+  const rows = (await o.read('admin')).modules.hrAdvanced.week.rows;
+  assert.deepEqual([rows.find(r => r.user_id === 'worker').shift, rows.find(r => r.user_id === 'money').shift], [true, false]);
+});

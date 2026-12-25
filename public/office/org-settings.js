@@ -3,7 +3,7 @@ const orgSettingsDefaults=()=>({v:1,facilityType:'',color:'',
  modules:{budget:true,accounting:true,performance:true,hr:true},positions:[],
  docNumber:{prefix:'',style:'plain',digits:6},hiddenKinds:[],
  workHours:{start:'09:00',end:'18:00',breakMinutes:60},
- approval:{headUserId:'',selfFinal:false,defaultChain:[]},finalApprovers:[],
+ approval:{headUserId:'',selfFinal:false,defaultChain:[]},finalApprovers:[],shiftWorkers:[],
  letterhead:{sender:'',zip:'',address:'',phone:'',fax:'',email:'',homepage:''}});
 const orgSettingsNow=()=>data?.orgSettings?.settings||orgSettingsDefaults();
 const orgModuleOn=key=>orgSettingsNow().modules[key]!==false;
@@ -102,7 +102,9 @@ function orgPeopleTab(s){
  return orgPanel('직위','우리 기관에서 쓰는 직위를 12개까지 넣습니다. 권한과는 따로입니다.','positions',
   '<ul class="list" data-org-positions>'+orgPositionList(s.positions.map(name=>({name,was:name})))+'</ul><p><button type="button" data-org-position="add"'+(s.positions.length>=12?' disabled':'')+'>직위 추가</button></p><p class="muted">이름을 바꾸면 그 직위를 쓰는 직원에게도 바로 적용됩니다.</p>','직위 저장')+
  orgPanel('근무시간','휴가와 초과근무 신청서에 미리 채워지는 시각입니다.','workHours',
-  '<div class="form-grid"><label>근무 시작<input type="time" name="start" required value="'+esc(w.start)+'"></label><label>근무 끝<input type="time" name="end" required value="'+esc(w.end)+'"></label><label>휴게시간(분)<input type="number" name="breakMinutes" min="0" max="240" step="1" inputmode="numeric" required value="'+esc(w.breakMinutes)+'"></label></div>','근무시간 저장');
+  '<div class="form-grid"><label>근무 시작<input type="time" name="start" required value="'+esc(w.start)+'"></label><label>근무 끝<input type="time" name="end" required value="'+esc(w.end)+'"></label><label>휴게시간(분)<input type="number" name="breakMinutes" min="0" max="240" step="1" inputmode="numeric" required value="'+esc(w.breakMinutes)+'"></label></div>','근무시간 저장')+
+ orgPanel('교대 근무','야간이나 주말에 돌아가며 일하는 직원을 고르세요. 이 직원의 주간 근무시간은 평일 근무로 짐작하지 않고 출퇴근 기록으로만 셉니다.','shiftWorkers',
+  '<fieldset><legend>교대 근무하는 직원</legend>'+data.members.filter(m=>m.role!=='retired').map(m=>orgCheck('shift:'+m.user_id,memberLabel(m.user_id),(s.shiftWorkers||[]).includes(m.user_id))).join('')+'</fieldset>','교대 근무 저장');
 }
 
 const orgNoExample=config=>orgFormatNo(new Date().getFullYear()+'-000012',config);
@@ -199,6 +201,7 @@ function orgSectionValue(b){
  if(b.section==='letterhead')return Object.fromEntries(Object.keys(orgSettingsDefaults().letterhead).map(k=>[k,String(b[k]||'').trim()]));
  if(b.section==='kinds')return kinds.filter(k=>b['hide:'+k]);
  if(b.section==='finalApprovers')return orgApprovers().map(m=>m.user_id).filter(id=>b['final:'+id]);
+ if(b.section==='shiftWorkers')return data.members.map(m=>m.user_id).filter(id=>b['shift:'+id]);
  if(b.section==='workHours')return {start:b.start,end:b.end,breakMinutes:Number(b.breakMinutes)};
  return {headUserId:b.headUserId||'',selfFinal:!!b.selfFinal,defaultChain:[0,1,2,3].map(i=>b['chain'+i]).filter(Boolean)};
 }

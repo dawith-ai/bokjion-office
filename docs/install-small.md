@@ -4,71 +4,38 @@
 
 서버 역할을 할 컴퓨터는 업무시간 동안 켜 둘 수 있어야 합니다. 절전 모드를 끄고, 공용 컴퓨터는 피하세요.
 
-## 1. Node.js 설치
+## 1. 복지온 받기
 
-[nodejs.org](https://nodejs.org/ko/download)에서 24 버전 이상을 설치합니다. 설치가 끝나면 터미널(Windows는 PowerShell)에서 확인합니다.
+[저장소](https://github.com/dawith-ai/bokjion-office)에서 **Code → Download ZIP**을 누르고 압축을 풉니다.
 
-```sh
-node --version
-```
+## 2. 설치 파일 실행
 
-`v24`보다 큰 숫자가 나오면 됩니다.
+**Windows** — 압축을 푼 폴더에서 `install-windows.cmd`를 더블클릭합니다. 컴퓨터를 바꿔도 되는지 묻는 창이 나오면 **예**를 누릅니다. 파란 보호 창이 나오면 **추가 정보 → 실행**을 누르세요.
 
-## 2. 복지온 받기
-
-[저장소](https://github.com/dawith-ai/bokjion-office)에서 **Code → Download ZIP**을 누르고 압축을 풉니다. 이 안내에서는 Windows는 `C:\bokjion`, 리눅스는 `/opt/bokjion`에 풀었다고 가정합니다.
-
-## 3. 켜고 기관 만들기
-
-압축을 푼 폴더에서 실행합니다.
+**리눅스** — [Node.js](https://nodejs.org/ko/download) 24 이상을 모든 사용자용으로 설치한 뒤, 압축을 푼 폴더에서 실행합니다.
 
 ```sh
-npm start
+sudo sh install-linux.sh
 ```
 
-터미널에 나온 설정 코드를 복사하고 `http://127.0.0.1:8080/auth/setup`을 엽니다. 코드, 기관 이름, 관리자 정보를 넣으면 업무 홈이 열립니다. 홈의 **시작하기** 안내를 따라 시설 유형을 고르고 직원을 초대하세요.
+설치 파일은 다음 일을 합니다.
 
-## 4. 컴퓨터를 켜면 자동으로 시작하기
+- 프로그램을 `C:\bokjion`(리눅스는 `/opt/bokjion`)에 복사합니다. 압축을 푼 폴더는 지워도 됩니다.
+- 컴퓨터를 켜면 자동으로 시작하도록 등록합니다. 관리자 권한이 없는 전용 계정으로 실행합니다.
+- 기관 자료가 있는 `data` 폴더는 서버와 컴퓨터 관리자만 열 수 있게 합니다.
+- Windows에서는 Node.js가 없으면 함께 설치하고, 바탕 화면에 **복지온** 바로가기를 만듭니다.
 
-터미널을 닫으면 복지온도 꺼집니다. 아래처럼 등록해 두면 컴퓨터를 다시 켜도 알아서 시작합니다.
+## 3. 기관 만들기
 
-**Windows** — PowerShell을 관리자 권한으로 열고 실행합니다.
+설치가 끝나면 화면에 **설정 코드** 8자리가 나옵니다. `http://127.0.0.1:8080/auth/setup`에서 코드, 기관 이름, 관리자 정보를 넣으면 업무 홈이 열립니다. 홈의 **시작하기** 안내를 따라 시설 유형을 고르고 직원을 초대하세요.
 
-```powershell
-$node = (Get-Command node).Source
-$action = New-ScheduledTaskAction -Execute $node -Argument "selfhost/server.mjs" -WorkingDirectory "C:\bokjion"
-$trigger = New-ScheduledTaskTrigger -AtStartup
-$settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-Register-ScheduledTask -TaskName "bokjion" -Action $action -Trigger $trigger -Settings $settings -User "NT AUTHORITY\LOCAL SERVICE"
-icacls C:\bokjion /grant "NT AUTHORITY\LOCAL SERVICE:(OI)(CI)M"
-Start-ScheduledTask -TaskName "bokjion"
-```
+코드를 놓쳤으면 설치된 폴더의 `data/setup-code.txt`를 컴퓨터 관리자 권한으로 엽니다. 첫 계정을 만들면 이 파일은 사라집니다.
 
-**리눅스** — `/etc/systemd/system/bokjion.service` 파일을 만듭니다. 먼저 전용 사용자를 만들고 폴더에 쓰기 권한을 줍니다.
+## 4. 새 버전으로 바꾸기
 
-```sh
-sudo useradd --system --shell /usr/sbin/nologin bokjion
-sudo chown -R bokjion: /opt/bokjion
-```
+새 ZIP을 받아 압축을 풀고 2번을 다시 합니다. 프로그램만 바뀌고 기관 자료와 주소는 그대로입니다. v0.20까지 `npm start`로 쓰던 기관은 먼저 그 창을 닫고, 쓰던 폴더의 `data` 폴더를 새로 푼 폴더 안으로 복사한 뒤 설치 파일을 실행하세요. 쓰던 자료를 그대로 옮겨 이어 씁니다. 로그인해서 자료를 확인할 때까지 예전 폴더는 지우지 마세요.
 
-```ini
-[Unit]
-Description=Bokjion Office
-After=network.target
-
-[Service]
-User=bokjion
-WorkingDirectory=/opt/bokjion
-ExecStart=/usr/bin/env node selfhost/server.mjs
-Restart=on-failure
-
-[Install]
-WantedBy=multi-user.target
-```
-
-```sh
-sudo systemctl enable --now bokjion
-```
+새 버전이 자료 구조를 바꿔야 하면 그 전에 백업을 한 벌 만듭니다.
 
 ## 5. 다른 직원도 접속하게 하기
 
@@ -83,31 +50,28 @@ office.example.org {
 }
 ```
 
-복지온에도 같은 주소를 알려 줍니다. 등록한 뒤 다시 시작해야 적용됩니다.
+복지온에도 같은 주소를 알려 줍니다. 주소를 붙여 설치 파일을 한 번 더 실행하면 됩니다.
 
-- Windows: PowerShell(관리자)에서 `[Environment]::SetEnvironmentVariable("WELFARE_PUBLIC_ORIGIN","https://office.example.org","Machine")`을 실행하고 컴퓨터를 다시 시작합니다.
-- 리눅스: `[Service]` 아래에 `Environment=WELFARE_PUBLIC_ORIGIN=https://office.example.org`를 넣고 `sudo systemctl daemon-reload && sudo systemctl restart bokjion`을 실행합니다.
+- Windows: PowerShell을 관리자 권한으로 열고, 압축을 푼 폴더에서 `.\install-windows.cmd -Address https://office.example.org`
+- 리눅스: `sudo sh install-linux.sh https://office.example.org`
 
 주소를 등록하면 설치한 컴퓨터에서도 `http://127.0.0.1:8080` 대신 이 주소로만 열립니다.
 
 휴대전화의 Wi-Fi를 끄고 `https://office.example.org`를 열어 로그인 화면이 나오면 끝입니다. 이제 **직원** 메뉴에서 가입 링크를 복사해 보내세요.
 
-## 6. 매주 금요일에 할 일
+## 6. 백업
 
-복지온 폴더에서 백업을 만들고 확인합니다. 사용 중에 해도 됩니다. 파일 이름의 날짜만 바꾸세요.
+서버가 켜져 있으면 하루 한 번 전체 자료를 `data/backups`에 백업하고 최근 14개를 남깁니다. 백업이 멈추면 관리자 홈의 **할 일**에 나옵니다. 마지막 백업 날짜는 **자료 가져오기·백업** 메뉴에서 볼 수 있습니다.
 
-```sh
-node selfhost/cli.mjs backup backups/welfare-2026-12-25.sqlite
-node selfhost/cli.mjs verify-backup backups/welfare-2026-12-25.sqlite
-```
-
-만든 파일을 외장 디스크처럼 **다른 곳에** 옮겨 둡니다. 직원 정보와 결재 문서가 모두 들어 있으니 아무나 열 수 없는 곳에 보관하세요. 되살리는 방법은 [자체 호스팅 안내](selfhost.md#전체-백업-및-신규-경로-복구)에 있습니다.
+같은 컴퓨터에 있는 백업은 그 컴퓨터가 고장 나면 함께 없어집니다. **한 달에 한 번은 최신 파일을 외장 디스크로 옮기세요.** 직원 정보와 결재 문서가 모두 들어 있으니 아무나 열 수 없는 곳에 보관합니다. 되살리는 방법은 [자체 호스팅 안내](selfhost.md#전체-백업-및-신규-경로-복구)에 있습니다.
 
 ## 막힐 때
 
 | 증상 | 확인할 것 |
 | --- | --- |
-| 설정 코드가 틀렸다고 나옴 | 코드는 서버를 켤 때마다 바뀝니다. 터미널에서 마지막에 나온 코드를 쓰세요. 자동 시작을 등록하기 전에 3번을 먼저 마치는 편이 쉽습니다. |
+| 설정 코드가 틀렸다고 나옴 | 코드는 서버를 켤 때마다 바뀝니다. 설치된 폴더의 `data/setup-code.txt`에 적힌 코드를 쓰세요. |
 | 컴퓨터에서는 되는데 밖에서 안 열림 | 도메인의 A 레코드, 공유기 포트 연결, Caddy 실행 여부를 차례로 봅니다. |
+| 설치했는데 켜지지 않음 | 8080번을 쓰는 다른 프로그램이 있는지 봅니다. 리눅스는 `journalctl -u bokjion`, Windows는 설치 파일이 알려 주는 명령으로 오류를 확인합니다. |
+| 지우고 싶음 | `data` 폴더를 먼저 옮겨 두세요. Windows는 관리자 PowerShell에서 `Stop-ScheduledTask bokjion; Unregister-ScheduledTask bokjion`, 리눅스는 `sudo systemctl disable --now bokjion`을 실행하고 설치된 폴더를 지웁니다. |
 | 직원이 비밀번호를 잊음 | **직원** 메뉴에서 비밀번호 재설정 링크를 만들어 보냅니다. |
-| 관리자가 비밀번호를 잊음 | 다른 관리자가 링크를 보냅니다. 관리자가 한 명뿐이면 서버에서 `node selfhost/cli.mjs reset-password 이메일`을 실행합니다. |
+| 관리자가 비밀번호를 잊음 | 다른 관리자가 링크를 보냅니다. 관리자가 한 명뿐이면 설치된 폴더에서 `node selfhost/cli.mjs reset-password 이메일`을 관리자 권한으로 실행합니다. |

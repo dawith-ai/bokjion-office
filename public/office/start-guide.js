@@ -47,7 +47,7 @@ function guideSteps(data,marks,host){
  const attendance=()=>{if(on('hr'))add('S2','출근 기록 남기기',(modules.attendance||[]).some(x=>x.user_id===me),
   '<p>홈 위쪽의 출근하기와 같은 버튼입니다.</p>',
   guideActions(guideButton('출근하기','data-clock="attendance_in"',true)))};
- const firstDecision=()=>add('M1','첫 결재 처리하기',docs.some(d=>{const i=d.approvers.indexOf(me);return i>=0&&(d.status==='approved'||i<d.step||d.status==='rejected'&&i===d.step)}),
+ const firstDecision=()=>add('M1','첫 결재 처리하기',docs.some(d=>(d.history||[]).some(h=>h.actor_id===me&&/^(결재|대결|전결) (승인|반려)$/.test(h.action))),
   '<p>내 차례가 온 문서를 열어 승인하거나 반려하세요.</p>',
   guideActions(guideButton('결재 대기 보기','data-doc-scope="pending"',true)));
  const ownDocuments=()=>{

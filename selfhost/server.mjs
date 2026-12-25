@@ -1,7 +1,8 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
+import { rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, resolve } from 'node:path';
+import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MAX_ATTACHMENT_BYTES } from '../lib/document-attachments.mjs';
 import { processOffice } from '../lib/office.mjs';
@@ -9,6 +10,7 @@ import {
   accountCount, authService, changePassword, consumeSignupToken, createFirstAccount,
   consumeResetToken, createResetToken, createSignupToken, normalizeEmail, resetTokenEmail, signupTokenEmail,
 } from './auth.mjs';
+import { backupBeforeUpdate, backupFolder, dailyBackup } from './auto-backup.mjs';
 import { databasePath, officeAdapter, openDatabase } from './database.mjs';
 
 const loopback = '127.0.0.1';
@@ -51,7 +53,7 @@ function redirect(res, path, cookie) {
 function page(res, status, title, content, headers = {}) {
   send(res, status, `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Dawith 복지온 · ${title}</title>
-<link rel="icon" href="/brand/dawith-ci.webp"><link rel="stylesheet" href="/office/office.css?v=20"></head><body>
+<link rel="icon" href="/brand/dawith-ci.webp"><link rel="stylesheet" href="/office/office.css?v=21"></head><body>
 <a class="skip" href="#main">본문 바로가기</a><header><a class="brand" href="/" aria-label="Dawith 복지온 홈"><img src="/brand/dawith-ci.webp" alt="" width="38" height="38"><span class="brand-text"><strong>복지온</strong><small>by Dawith</small></span></a></header>
 <main id="main"><section class="panel"><h1>${title}</h1>${content}</section></main></body></html>`,
   { 'Content-Type': mime['.html'], ...headers });
@@ -81,7 +83,7 @@ function setupPage(res, { status = 200, message = '', orgName = '', email = '', 
 ${alertHtml(message)}
 <form method="post" action="/auth/setup">
 <label for="code">설정 코드</label><input id="code" name="code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" aria-describedby="code-help" required>
-<p class="muted" id="code-help">복지온을 실행한 창에 "첫 관리자 설정 코드"로 표시된 8자리입니다. 직접 설치하지 않았다면 설치한 분에게 물어보세요. 서버를 다시 켜면 새 코드로 바뀝니다.</p>
+<p class="muted" id="code-help">설치할 때 화면에 나온 8자리입니다. 설치한 컴퓨터의 복지온 폴더에서 <strong>data/setup-code.txt</strong>를 열어도 볼 수 있습니다. 서버를 다시 켜면 새 코드로 바뀝니다.</p>
 <label for="org">기관 이름</label><input id="org" name="org" maxlength="80" autocomplete="organization" value="${escapeHtml(orgName)}" placeholder="예: 행복지역아동센터" required>
 <label for="email">이메일 (로그인할 때 사용)</label><input id="email" name="email" type="email" maxlength="254" autocomplete="username" value="${escapeHtml(email)}" required>
 <label for="name">이름</label><input id="name" name="name" maxlength="80" autocomplete="name" value="${escapeHtml(name)}" required>
@@ -254,11 +256,17 @@ function getPublicOrigin(value) {
   return url;
 }
 
-export async function startServer({ port = 8080, path = databasePath(), publicOrigin, bindHost = loopback } = {}) {
+export async function startServer({ port = 8080, path = databasePath(), publicOrigin, bindHost = loopback, backups = false } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('WELFARE_PORT must be an integer from 0 to 65535.');
   if (![loopback,'0.0.0.0'].includes(bindHost)) throw new Error('WELFARE_BIND must be 127.0.0.1 or 0.0.0.0.');
   let site = getPublicOrigin(publicOrigin);
   const secure = Boolean(site);
+  const keepsFile = path !== ':memory:', folder = keepsFile ? backupFolder(path) : '';
+  if (backups && keepsFile) {
+    // 백업이 안 되면 자료 구조를 바꾸지 않고 멈춘다.
+    const saved = await backupBeforeUpdate(path, folder);
+    if (saved) console.log('업데이트 전 백업: ' + saved);
+  }
   const sqlite = openDatabase(path);
   const db = officeAdapter(sqlite);
   const auth = authService(sqlite, secure);
@@ -271,10 +279,14 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
   const withHashing = hashingSlots(2);
   // Memory only, and gone for good as soon as any account exists.
   let setupCode = accountCount(sqlite) ? null : newSetupCode();
+  // 자동 시작으로 켜면 실행 창이 없으므로 코드를 자료 폴더에도 적어 둔다.
+  const codeFile = keepsFile ? join(dirname(resolve(path)), 'setup-code.txt') : '';
+  const closeSetup = () => { setupCode = null; if (codeFile) rmSync(codeFile, { force: true }); };
   const setupOpen = () => {
-    if (setupCode && accountCount(sqlite)) setupCode = null;
+    if (setupCode && accountCount(sqlite)) closeSetup();
     return Boolean(setupCode);
   };
+  const guard = backups && keepsFile ? dailyBackup({ path, folder, ready: () => accountCount(sqlite) > 0 }) : null;
 
   // Runs an office request for an account created in this very request.
   const officeCall = (account, org, body) => processOffice(new Request(`${site.origin}/api/office?org=${encodeURIComponent(org)}`, body
@@ -295,7 +307,7 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
       if (!sameSetupCode(setupCode, form.get('code'))) return retry(401, '설정 코드를 확인해 주세요.');
       const account = await withHashing(() => createFirstAccount(sqlite, email, name, password));
       if (!account) return closed();
-      setupCode = null;
+      closeSetup();
       // If this fails (a restored database may already hold an institution), the office screen explains what to do.
       await officeCall(account, '', { action: 'create_org', name: orgName });
       return redirect(res, officeHome, auth.startSession(account, cookie));
@@ -366,6 +378,14 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
     }
   }
 
+  // 기관 관리자에게만 자동 백업 상태를 알린다.
+  function backupStatus(res, cookie) {
+    const user = auth.user(cookie);
+    if (!user) return json(res, 401, '로그인이 필요합니다.');
+    if (!sqlite.prepare("SELECT 1 FROM members WHERE user_id=? AND role='admin'").get(user.id)) return json(res, 403, '기관 관리자만 볼 수 있습니다.');
+    return send(res, 200, JSON.stringify(guard ? { supported: true, ...guard.status() } : { supported: false }), { 'Content-Type': 'application/json; charset=utf-8' });
+  }
+
   // Sign-up link for { email }, password reset link for { userId }.
   async function accountLink(req, res, cookie, kind) {
     const reply = (status, data) => send(res, status, JSON.stringify(data), { 'Content-Type': 'application/json; charset=utf-8' });
@@ -401,7 +421,7 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
     const pathName = url.pathname;
     const cookie = req.headers.cookie;
     const api = pathName === '/api/office';
-    const wantsJson = api || ['/auth/invite-link', '/auth/reset-link'].includes(pathName);
+    const wantsJson = api || ['/auth/invite-link', '/auth/reset-link', '/auth/backup'].includes(pathName);
     // The link token is in this page's address, so never send the path onward.
     // Not no-referrer: browsers would then submit the form with `Origin: null`.
     if (['/auth/signup', '/auth/reset'].includes(pathName)) res.setHeader('Referrer-Policy', 'strict-origin');
@@ -466,6 +486,7 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
         const user = auth.user(cookie);
         return user ? passwordPage(res, user) : redirect(res, '/auth/login');
       }
+      if (pathName === '/auth/backup') return backupStatus(res, cookie);
       if (pathName === '/auth/logout') return auth.user(cookie) ? logoutPage(res) : redirect(res, '/auth/login');
       return await staticResponse(req, res, pathName);
     } catch (error) {
@@ -490,10 +511,17 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
       server.listen(port, bindHost, resolveListen);
     });
     if (!site) site = new URL(`http://${loopback}:${server.address().port}`);
-    server.on('close', () => sqlite.close());
+    if (codeFile) {
+      if (setupCode) writeFileSync(codeFile, `${setupCode.slice(0, 4)}-${setupCode.slice(4)}\n`, { mode: 0o600 });
+      else rmSync(codeFile, { force: true });
+    }
+    void guard?.tick();
+    server.on('close', () => { guard?.stop(); if (sqlite.isOpen) sqlite.close(); });
     return { server, url: site.origin, port: server.address().port, setupCode };
   } catch (error) {
-    sqlite.close();
+    guard?.stop();
+    if (server.listening) server.close(); // 닫히면서 DB도 닫는다.
+    if (sqlite.isOpen) sqlite.close();
     throw error;
   }
 }
@@ -504,6 +532,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       port: process.env.WELFARE_PORT === undefined ? 8080 : Number(process.env.WELFARE_PORT),
       publicOrigin: process.env.WELFARE_PUBLIC_ORIGIN,
       bindHost: process.env.WELFARE_BIND || loopback,
+      backups: process.env.WELFARE_AUTO_BACKUP !== 'off',
     });
     console.log(`복지온: ${url}/ (HTTP listener ${process.env.WELFARE_BIND || loopback}:${port})`);
     if (setupCode) {

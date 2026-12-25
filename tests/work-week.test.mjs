@@ -43,3 +43,13 @@ test('short stays lose only the legal minimum break', () => {
   const stay = end => load('2026-12-27T20:00', [clock('2026-12-21', '09:00', end)]).recorded;
   assert.deepEqual([stay('13:00'), stay('14:00'), stay('18:00')], [240, 270, 480]);
 });
+test('a shift worker is counted from records only, across nights and 24-hour shifts', () => {
+  const shift = (now, attendance, requests = []) => weekLoad({ start, now: at(now), workHours, attendance, requests, shift: true });
+  assert.deepEqual(shift('2026-12-21T08:00', []), { recorded: 0, expected: 0 });
+  const nights = [{ ...clock('2026-12-21', '21:00'), check_out: new Date(at('2026-12-22T09:00')).toISOString() },
+    { ...clock('2026-12-26', '21:00'), check_out: new Date(at('2026-12-27T09:00')).toISOString() }];
+  assert.deepEqual(shift('2026-12-27T20:00', nights), { recorded: 1320, expected: 1320 });
+  assert.equal(shift('2026-12-22T20:00', [clock('2026-12-21', '21:00', null)]).expected, 23 * 60 - 60);
+  assert.equal(shift('2026-12-24T20:00', [clock('2026-12-21', '21:00', null)]).recorded, 480);
+  assert.equal(shift('2026-12-22T08:00', [], [ask('overtime', '2026-12-26', '10:00', '14:00', 240)]).expected, 240);
+});

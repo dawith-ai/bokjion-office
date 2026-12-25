@@ -104,10 +104,12 @@ test('guide steps per role and state', () => {
   assert.equal(screen({ docs: approved }).done('A4'), true);
   assert.equal(screen({ settings: settings({}, { facilityType: 'center' }) }).done('A1'), true);
 
-  const turn = (status, step) => screen({ role: 'manager', docs: [{ author_id: 'x', status, approvers: ['me', 'y'], step }] }).done('M1');
+  const turn = (status, step, ...acts) => screen({ role: 'manager', docs: [{ author_id: 'x', status, approvers: ['me', 'y'], step, history: acts.map(([actor_id, action]) => ({ actor_id, action })) }] }).done('M1');
   assert.equal(turn('pending', 0), false);
-  assert.equal(turn('pending', 1), true);
-  assert.equal(turn('rejected', 0), true);
+  assert.equal(turn('pending', 1, ['me', '결재 승인']), true);
+  // 다른 사람이 대결하거나 전결해 내 차례가 지나간 것은 내가 처리한 것이 아니다.
+  assert.equal(turn('approved', 2, ['z', '전결 승인']), false);
+  assert.equal(turn('rejected', 0, ['me', '결재 반려']), true);
   assert.equal(turn('withdrawn', 0), false);
 });
 
@@ -124,7 +126,7 @@ test('guide panel: one open step, one primary button, escaping and folding', () 
   assert.equal(next.match(/class="primary"/g).length, 1);
   assert.match(next, /<details open><summary>직원 초대/);
 
-  const form = screen({ role: 'finance', marks: ['profile_ok'], docs: [{ author_id: 'x', status: 'approved', approvers: ['me'], step: 1 }] }).context.startGuide();
+  const form = screen({ role: 'finance', marks: ['profile_ok'], docs: [{ author_id: 'x', status: 'approved', approvers: ['me'], step: 1, history: [{ actor_id: 'me', action: '결재 승인' }] }] }).context.startGuide();
   assert.match(form, /<details open><summary>올해 사업과 예산 넣기/);
   assert.equal(form.match(/class="primary"/g).length, 1);
 
