@@ -4,10 +4,12 @@ const orgSettingsDefaults=()=>({v:1,facilityType:'',color:'',
  docNumber:{prefix:'',style:'plain',digits:6},hiddenKinds:[],
  workHours:{start:'09:00',end:'18:00',breakMinutes:60},
  approval:{headUserId:'',selfFinal:false,defaultChain:[]},finalApprovers:[],shiftWorkers:[],
+ shifts:[],memberHours:[],holidays:[],workLimit:{on:true,hours:52,warnHours:4},leaveRule:{basis:'fiscal',extraDays:0},
  letterhead:{sender:'',zip:'',address:'',phone:'',fax:'',email:'',homepage:''}});
 const orgSettingsNow=()=>data?.orgSettings?.settings||orgSettingsDefaults();
 const orgModuleOn=key=>orgSettingsNow().modules[key]!==false;
-const workDefaults=()=>({...orgSettingsNow().workHours});
+// 직원별 근무시간을 정한 직원은 자기 시간으로 신청서를 채운다.
+const workDefaults=()=>{const s=orgSettingsNow(),{start,end,breakMinutes}=(s.memberHours||[]).find(x=>x.userId===data?.user?.id)||s.workHours;return {start,end,breakMinutes}};
 
 const orgThemeKeys=[['--brand','brand'],['--brand-dark','brandDark'],['--tint','tint']];
 function orgPaint(style,theme){for(const [name,key] of orgThemeKeys)theme?style.setProperty(name,theme[key]):style.removeProperty(name)}
@@ -55,7 +57,7 @@ const isOwnFinal=(doc,index)=>!!doc?.author_id&&doc.approvers?.[index]===doc.aut
 
 /* 아래부터 관리자 설정 화면 */
 let orgTab='display',orgImageDraft={},orgPreviewTurn=0;
-const orgTabs=[['display','기관 표시'],['modules','쓰는 메뉴'],['people','직위·근무시간'],['approval','결재'],['admin','부서·직원·양식'],['presets','설정 묶음·파일']];
+const orgTabs=[['display','기관 표시'],['modules','쓰는 메뉴'],['people','직위'],['work','근무 규칙'],['approval','결재'],['admin','부서·직원·양식'],['presets','설정 묶음·파일']];
 const orgActions=['org_profile_save','org_settings_save','org_logo_save','org_seal_save'];
 const orgColors=[['#17594e','녹색'],['#1f4b7a','남색'],['#0f5f6b','청록'],['#6a2f5f','자주'],['#6b4423','갈색'],['#33403c','먹색'],['#4a3d8f','보라'],['#4f5a1f','올리브']];
 const orgDefaultTheme={brand:'#17594e',brandDark:'#0f463d',tint:'#e9f0ec'};
@@ -98,13 +100,8 @@ function orgPositionRow({name,was},i,all){
 const orgPositionList=rows=>rows.length?rows.map(orgPositionRow).join(''):'<li class="empty">아직 직위가 없습니다. 관장, 국장처럼 쓰는 이름을 넣으세요.</li>';
 function orgPositionRows(b){const rows=[];for(let i=0;'position'+i in b;i++)rows.push({name:b['position'+i],was:b['was'+i]||''});return rows}
 function orgPeopleTab(s){
- const w=s.workHours;
  return orgPanel('직위','우리 기관에서 쓰는 직위를 12개까지 넣습니다. 권한과는 따로입니다.','positions',
-  '<ul class="list" data-org-positions>'+orgPositionList(s.positions.map(name=>({name,was:name})))+'</ul><p><button type="button" data-org-position="add"'+(s.positions.length>=12?' disabled':'')+'>직위 추가</button></p><p class="muted">이름을 바꾸면 그 직위를 쓰는 직원에게도 바로 적용됩니다.</p>','직위 저장')+
- orgPanel('근무시간','휴가와 초과근무 신청서에 미리 채워지는 시각입니다.','workHours',
-  '<div class="form-grid"><label>근무 시작<input type="time" name="start" required value="'+esc(w.start)+'"></label><label>근무 끝<input type="time" name="end" required value="'+esc(w.end)+'"></label><label>휴게시간(분)<input type="number" name="breakMinutes" min="0" max="240" step="1" inputmode="numeric" required value="'+esc(w.breakMinutes)+'"></label></div>','근무시간 저장')+
- orgPanel('교대 근무','야간이나 주말에 돌아가며 일하는 직원을 고르세요. 이 직원의 주간 근무시간은 평일 근무로 짐작하지 않고 출퇴근 기록으로만 셉니다.','shiftWorkers',
-  '<fieldset><legend>교대 근무하는 직원</legend>'+data.members.filter(m=>m.role!=='retired').map(m=>orgCheck('shift:'+m.user_id,memberLabel(m.user_id),(s.shiftWorkers||[]).includes(m.user_id))).join('')+'</fieldset>','교대 근무 저장');
+  '<ul class="list" data-org-positions>'+orgPositionList(s.positions.map(name=>({name,was:name})))+'</ul><p><button type="button" data-org-position="add"'+(s.positions.length>=12?' disabled':'')+'>직위 추가</button></p><p class="muted">이름을 바꾸면 그 직위를 쓰는 직원에게도 바로 적용됩니다.</p>','직위 저장');
 }
 
 const orgNoExample=config=>orgFormatNo(new Date().getFullYear()+'-000012',config);
@@ -127,7 +124,7 @@ function orgApprovalTab(s){
 
 function renderOrgSettings(box){
  if(data.role!=='admin')return;
- const s=orgSettingsNow(),tabs={display:orgDisplayTab,modules:orgModulesTab,people:orgPeopleTab,approval:orgApprovalTab};
+ const s=orgSettingsNow(),tabs={display:orgDisplayTab,modules:orgModulesTab,people:orgPeopleTab,work:orgWorkTab,approval:orgApprovalTab};
  orgImageDraft={};orgPreviewTurn++;
  box.innerHTML='<div class="home-top"><div><h1>기관 설정</h1><p>여기서 바꾼 내용은 모든 직원 화면에 적용됩니다.</p></div></div>'+
   '<div class="subtabs" style="flex-wrap:wrap" role="group" aria-label="기관 설정 항목">'+orgTabs.map(([k,v])=>'<button type="button" data-org-tab="'+k+'" aria-pressed="'+(k===orgTab)+'">'+v+'</button>').join('')+'</div><div data-org-body>'+(tabs[orgTab]?.(s)||'')+'</div>';
@@ -194,6 +191,7 @@ async function orgPickImage(input){
 const orgMayLeave=except=>![...(main.querySelectorAll('form[data-dirty]')||[])].some(f=>f!==except)||confirm('저장하지 않은 내용이 있습니다. 버리고 계속할까요?');
 
 function orgSectionValue(b){
+ const rule=workRuleValue(b);if(rule!==undefined)return rule;
  if(b.section==='display')return {color:b.color||''};
  if(b.section==='modules')return Object.fromEntries(orgModuleRows.map(([key])=>[key,!!b[key]]));
  if(b.section==='positions')return orgPositionRows(b).map(({name,was})=>{const next=name.trim();return was&&was!==next?{name:next,was}:{name:next}});
@@ -217,6 +215,7 @@ function orgProblem(section,value){
   if(length<=0)return '끝나는 시각을 시작 시각보다 늦게 넣으세요.';
   if(length-value.breakMinutes<60||length-value.breakMinutes>720)return '휴게시간을 뺀 근무시간을 1~12시간으로 맞추세요.';
  }
+ const rule=workRuleProblem(section,value);if(rule)return rule;
  if(section==='finalApprovers'&&value.length>8)return '전결권은 8명까지 줄 수 있습니다.';
  if(section==='approval'){
   if(value.selfFinal&&!value.headUserId)return '기관장을 먼저 고르세요.';

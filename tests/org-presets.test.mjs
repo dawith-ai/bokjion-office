@@ -71,7 +71,23 @@ test('세 묶음은 형식 검사와 양식 등록 검증을 모두 통과한다
     assert.equal(settings.approval.selfFinal, preset.id !== 'center');
     assert.equal(settings.modules.budget, preset.id === 'center');
     assert.deepEqual(settings.docNumber, { prefix: '', style: 'plain', digits: 6 });
+    assert.deepEqual(settings.shifts.map(x => x.name), preset.id === 'residential' ? ['주간', '야간'] : []);
   }
+});
+
+test('근무조는 이름이 같으면 두고, 번호가 겹치면 새 번호로 더한다', async () => {
+  const s = server(); s.addOrg('o', '시설', [['boss', 'admin']]);
+  const shift = (id, name) => ({ id, name, start: '10:00', end: '19:00', breakMinutes: 60 });
+  const leaveRule = { basis: 'hire', extraDays: 2 }, workLimit = { on: false, hours: 40, warnHours: 2 };
+  await s.save('o', 'boss', 'shifts', [shift('day', '낮'), shift('x', '야간')]);
+  await s.save('o', 'boss', 'leaveRule', leaveRule); await s.save('o', 'boss', 'workLimit', workLimit);
+  await s.call('o', 'boss', applyBody({ presetId: 'residential', version: (await s.settings('o')).version }));
+  const { settings } = await s.settings('o');
+  assert.deepEqual(settings.shifts.map(x => [x.id, x.name, x.start]), [['day', '낮', '10:00'], ['x', '야간', '10:00'], ['day-2', '주간', '09:00']]);
+  assert.deepEqual([settings.leaveRule, settings.workLimit], [leaveRule, workLimit]);
+  const file = await s.call('o', 'boss', { action: 'org_settings_export', label: '규칙', templateIds: [] });
+  assert.deepEqual([file.settings.shifts.length, file.settings.workLimit], [3, workLimit]);
+  assert.equal(['memberHours', 'holidays', 'leaveRule', 'shiftWorkers'].some(k => k in file.settings), false);
 });
 
 test('관리자가 아니면 네 액션 모두 403, 모르는 액션은 넘긴다', async () => {
