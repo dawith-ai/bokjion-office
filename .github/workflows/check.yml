@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24 }
-      - run: node --test "tests/*.test.mjs"
+      - run: node --test --test-timeout=60000 --test-force-exit "tests/*.test.mjs"
       - run: node scripts/build-demo.mjs
   install-windows:
     runs-on: windows-latest
