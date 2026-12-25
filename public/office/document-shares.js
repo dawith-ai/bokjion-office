@@ -29,7 +29,7 @@ const {sharePicker,sharePicked,shareAfterSubmit,shareTabLabel,shareDetail,shareO
   let html='<h3>참조·공람</h3>';
   if(error)return html+'<p class="muted" role="alert">'+esc(error)+'</p><button type="button" data-share-retry="'+esc(d.id)+'">다시 불러오기</button>';
   if(!shares)return html+'<p class="muted">참조·공람 목록을 불러오는 중…</p>';
-  html+=shares.length?'<div class="table-scroll"><table class="ledger"><thead><tr><th scope="col">직원</th><th scope="col">구분</th><th scope="col">지정</th><th scope="col">확인</th></tr></thead><tbody>'+shares.map(s=>'<tr><td>'+esc(name(s.user_id))+'</td><td>'+esc(labels[s.kind]||s.kind)+'</td><td>'+esc(name(s.added_by))+' · '+esc(date(s.created_at))+'</td><td>'+(s.read_at?'확인 '+esc(date(s.read_at)):'미확인')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">지정된 직원이 없습니다.</p>';
+  html+=shares.length?'<div class="table-scroll" tabindex="0" role="region" aria-label="표 가로 스크롤"><table class="ledger"><thead><tr><th scope="col">직원</th><th scope="col">구분</th><th scope="col">지정</th><th scope="col">확인</th></tr></thead><tbody>'+shares.map(s=>'<tr><td>'+esc(name(s.user_id))+'</td><td>'+esc(labels[s.kind]||s.kind)+'</td><td>'+esc(name(s.added_by))+' · '+esc(date(s.created_at))+'</td><td>'+(s.read_at?'확인 '+esc(date(s.read_at)):'미확인')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">지정된 직원이 없습니다.</p>';
   const kind=assignKind(d);if(!kind)return html;
   html+='<p class="muted">'+help[kind]+'</p>';
   const members=candidates(d.author_id,shares.map(s=>s.user_id));
