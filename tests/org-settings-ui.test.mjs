@@ -9,7 +9,7 @@ const source=fs.readFileSync('public/office/org-settings.js','utf8');
 const plain=x=>JSON.parse(JSON.stringify(x));
 const settings=(over={})=>({v:1,facilityType:'',color:'',modules:{budget:true,accounting:true,performance:true,hr:true},positions:[],
  docNumber:{prefix:'',style:'plain',digits:6},hiddenKinds:[],workHours:{start:'09:00',end:'18:00',breakMinutes:60},
- approval:{headUserId:'',selfFinal:false,defaultChain:[]},
+ approval:{headUserId:'',selfFinal:false,defaultChain:[]},finalApprovers:[],
  letterhead:{sender:'',zip:'',address:'',phone:'',fax:'',email:'',homepage:''},...over});
 
 function screen({role='admin',me='head',orgSettings,confirmed=true}={}){

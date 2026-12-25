@@ -40,6 +40,7 @@ export async function seed({ db, call, origin }) {
   await post(admin, { action: 'org_seal_save', seal, version: 2 });
   await post(admin, { action: 'org_settings_save', section: 'letterhead', version: 3, value: { sender: '햇살종합사회복지관장', zip: '00000',
     address: '햇살시 햇살구 햇살로 1 (가상 주소)', phone: '02-000-0000', fax: '02-000-0001', email: 'office@example.org', homepage: 'www.example.org' } });
+  await post(admin, { action: 'org_settings_save', section: 'finalApprovers', version: 4, value: [lead.id] });
   for (const [p, title] of [[admin, '관장'], [lead, '팀장'], [staff, '사회복지사'], [staff2, '사회복지사']])
     await post(admin, { action: 'member_title_save', userId: p.id, title, expectedTitle: '' });
 
@@ -68,8 +69,11 @@ export async function seed({ db, call, origin }) {
     await db.prepare('INSERT INTO attendance VALUES(?,?,?,?,?)').bind(org, p.id, date,
       new Date(date + 'T08:5' + late + ':00+09:00').toISOString(), new Date(date + 'T18:0' + late + ':00+09:00').toISOString()).run();
   }
-  for (const p of [lead, staff, finance, staff2])
-    await post(admin, { action: 'hr_allocate', userId: p.id, year, minutes: 15 * 480, version: 0, reason: '연초 부여' });
+  // 입사일로 계산해 부여한다. 팀장은 예전 부여량 그대로 두어 "연차를 더 부여할 직원"이 보이게 한다.
+  await post(admin, { action: 'hr_hire_save', rows: [[lead, year - 7 + '-03-04'], [staff, year - 3 + '-01-02'], [finance, year - 5 + '-07-01'], [staff2, year - 2 + '-05-13']]
+    .map(([p, hireDate]) => ({ userId: p.id, hireDate })) });
+  await post(admin, { action: 'hr_leave_grant', year, rows: [staff, finance, staff2].map(p => ({ userId: p.id, version: 0 })) });
+  await post(admin, { action: 'hr_allocate', userId: lead.id, year, minutes: 15 * 480, version: 0, reason: '연초 부여' });
 
   const spend = (person, line, amount, title, reason, approvers) =>
     post(person, { action: 'expense_submit', lineId: lines[line], amount, expenseDate: day, title, reason, approvers });
@@ -100,5 +104,6 @@ export async function seed({ db, call, origin }) {
   await post(staff, { action: 'metric_link_set', docId: log.id, links: [{ metricId: metrics.S01, month: month + 1, value: 38 }] });
   await post(staff, { action: 'submit_draft', id: log.id, version: log.version ?? 1 });
   await post(staff, { action: 'doc_share_add', id: minutes.id, kind: 'view', userIds: [staff2.id, finance.id] });
+  await post(admin, { action: 'delegation_set', toUserId: lead.id, startDate: later(10), endDate: later(12), reason: '관장 연수' });
   return { org, projects, metrics, minutes: minutes.id, post, get, approve, day, month };
 }

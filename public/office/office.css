@@ -198,6 +198,7 @@ header .brand-text small{flex:none;white-space:nowrap}
 .doc-side .doc-decide{border:2px solid var(--brand)}
 .doc-decide h2{font-size:17px;margin-bottom:10px}
 .doc-decide .actions{display:grid;grid-template-columns:1fr 1fr;margin-top:10px}
+.doc-decide [data-decision=final]{grid-column:1/-1}
 .doc-decide label small{font-weight:400}
 .doc-steps{list-style:none;margin:0;padding:0}
 .doc-steps li{position:relative;padding:0 0 16px 24px;line-height:1.45}
@@ -306,3 +307,15 @@ body:has(.layout) .office-footer{padding-left:calc(var(--side) + 32px)}
  .doc-decide textarea{min-height:44px;height:44px}.doc-decide .actions{margin-top:8px}}
 @media(max-width:760px){.doc-side .doc-decide{bottom:calc(62px + env(safe-area-inset-bottom));margin:0 -8px 12px}}
 @media print{header,.nav,.mobile-tabs,.office-footer,#notice{display:none!important}}
+
+/* 한꺼번에 승인, 이번 주 근무시간 */
+.bulk-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 0}
+.bulk-bar label{display:flex;align-items:center;gap:8px;min-height:44px;margin:0;font-weight:500}
+.list li.pick{display:flex;align-items:center;gap:12px}.list li.pick .doc{flex:1;min-width:0}
+.pick>input,.bulk-bar input,.ledger input[type=checkbox]{flex:none;width:24px;height:24px;margin:0;accent-color:var(--brand)}
+.week-bar{position:relative;display:block;width:140px;height:10px;border-radius:2px;background:var(--line);overflow:hidden}
+.week-bar i,.week-bar b{position:absolute;inset:0 auto 0 0}.week-bar i{background:var(--brand);opacity:.35}.week-bar b{background:var(--brand)}
+.week-bar.near i,.week-bar.near b{background:var(--wait)}.week-bar.over i,.week-bar.over b{background:var(--stop)}
+.tight-table .ledger{min-width:0}.tight-table .ledger th:first-child,.tight-table .ledger td:first-child{min-width:0;width:auto}
+.check-name{display:flex;align-items:center;gap:8px;margin:0;min-height:32px;font-weight:500;white-space:nowrap}
+@media(max-width:700px){.tight-table .ledger th,.tight-table .ledger td{padding-inline:6px}}

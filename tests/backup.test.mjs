@@ -80,7 +80,7 @@ assert.deepEqual(backup.attachmentManifest, [{id:'attachment',doc_id:'doc',filen
 assert.doesNotMatch(JSON.stringify(backup), /YQ==|Yg==|비공개첨부/);
 assert.equal(backup.organization.id, 'org');
 const expectedCounts = { members: 1, invitations: 1, invitation_departments: 1, documents: 1, document_registrations: 1, audit: 111, projects: 1, budget_lines: 1, budget_changes: 1, expenses: 1, metrics: 1, hr_requests: 1, attendance: 1, resolutions: 1, journal: 1, leave_allocations: 1,
-  attendance_corrections: 1, overtime_modes: 1, hr_month_closures: 0, departments: 1, member_departments: 1, approval_templates: 1, metric_reviews: 1, document_shares: 1, audit_chain: 0, document_metric_links: 0, org_settings: 0, member_titles: 0, onboarding_marks: 0 };
+  attendance_corrections: 1, overtime_modes: 1, hr_month_closures: 0, departments: 1, member_departments: 1, approval_templates: 1, metric_reviews: 1, document_shares: 1, audit_chain: 0, document_metric_links: 0, org_settings: 0, member_titles: 0, onboarding_marks: 0, approval_delegations: 0, member_hires: 0 };
 assert.deepEqual(backup.counts, expectedCounts);
 assert.deepEqual(Object.fromEntries(Object.entries(backup.tables).map(([key, rows]) => [key, rows.length])), expectedCounts);
 assert.ok(Object.values(backup.tables).flat().every(row => row.org_id === 'org'));
@@ -97,7 +97,7 @@ for (const name of scopedTables) assert.deepEqual(Object.keys(preview.schema.tab
 const legacyCounts = {...backup.counts};
 delete legacyCounts.document_registrations;
 delete legacyCounts.invitation_departments;
-for (const name of ['document_shares','audit_chain','document_metric_links','org_settings','member_titles','onboarding_marks']) delete legacyCounts[name];
+for (const name of ['document_shares','audit_chain','document_metric_links','org_settings','member_titles','onboarding_marks','approval_delegations','member_hires']) delete legacyCounts[name];
 const legacyPreview = await (await backupAction({ ...summary, counts: legacyCounts }, context)).json();
 assert.deepEqual(legacyPreview.counts, legacyCounts);
 assert.ok(!Object.hasOwn(legacyPreview.schema.tables, 'document_registrations'));

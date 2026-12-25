@@ -75,18 +75,24 @@ const nameSeal=(who,label='')=>'<span class="ds-seal'+(who.length>3?' long':'')+
 
 // 결재선 한 칸마다 지금 상태와 처리한 날짜·의견. 화면 옆 결재선과 종이의 결재란이 함께 쓴다.
 function approvalSteps(d){
- const done=(d.history||[]).filter(h=>/^결재 (승인|반려)$/.test(h.action));
+ const done=(d.history||[]).filter(h=>/^(결재|대결|전결) (승인|반려)$/.test(h.action));
+ // 전결한 뒤의 단계는 생략이다. 관례대로 전결한 사람 칸에는 '전결', 마지막 칸에는 그 사람의 도장을 찍는다.
+ const cut=done.findIndex(h=>h.action==='전결 승인'),last=(d.approvers||[]).length-1;
  return (d.approvers||[]).map((id,i)=>{
-  const event=done.find(h=>h.actor_id===id),step=d.step||0;
+  const step=d.step||0;
+  if(cut>=0&&i>=cut)return {id,state:i===cut?'approved':'skipped',by:'',own:false,final:i===cut,seal:i===last?done[cut].actor_id:'',at:i===cut||i===last?done[cut].created_at:'',note:i===cut?done[cut].detail||'':''};
+  // 한 단계에 처리 기록이 하나씩 남으므로 순서가 곧 단계다. 기록이 모자라면 사람으로 찾는다.
+  const event=cut>=0||done.length===step+(d.status==='rejected'?1:0)?done[i]:done.find(h=>h.actor_id===id),settled=i<step||i===step&&d.status==='rejected';
   const state=i<step?'approved':i===step&&d.status==='pending'?'waiting':i===step&&d.status==='rejected'?'rejected':'none';
-  return {id,state,own:state==='approved'&&isOwnFinal(d,i),at:state==='approved'||state==='rejected'?event?.created_at||'':'',note:event?.detail||''};
+  const by=settled&&/^대결/.test(event?.action||'')?event.actor_id:'';
+  return {id,state,by,own:state==='approved'&&!by&&isOwnFinal(d,i),at:state==='approved'||state==='rejected'?event?.created_at||'':'',note:event?.detail||''};
  });
 }
-const stepWords={approved:'승인',waiting:'대기',rejected:'반려',none:''};
+const stepWords={approved:'승인',waiting:'대기',rejected:'반려',skipped:'생략',none:''};
 function signBox(d){
  const author=sheetAuthor(d),cell=(title,mark,day)=>'<div class="ds-sign" role="listitem"><span class="ds-sign-title">'+esc(title)+'</span><span class="ds-sign-mark">'+mark+'</span><span class="ds-sign-day">'+esc(day)+'</span></div>';
  const steps=approvalSteps(d).map(s=>cell(memberTitle(s.id)||name(s.id),
-  s.state==='approved'?(s.own?'<em>전결</em>':'')+nameSeal(name(s.id),name(s.id)+' '+(s.own?'전결':'승인')):
+  s.final?'<em>전결</em>':s.seal?nameSeal(name(s.seal),name(s.seal)+' 전결'):s.state==='approved'?(s.by?'<em>대결</em>'+nameSeal(name(s.by),name(s.by)+' 대결'):(s.own?'<em>전결</em>':'')+nameSeal(name(s.id),name(s.id)+' '+(s.own?'전결':'승인'))):
   s.state==='none'?'<span class="ds-wait">'+esc(memberTitle(s.id)?name(s.id):'')+'</span>':'<span class="ds-'+(s.state==='rejected'?'reject':'wait')+'">'+stepWords[s.state]+'</span>',s.at?sheetShortDay(s.at):''));
  return '<div class="ds-signs"><span class="ds-signs-side" aria-hidden="true">결재</span><div class="ds-signs-row" role="list" aria-label="결재란">'+
   cell('담당',d.status?nameSeal(name(author),name(author)+' 기안'):'<span class="ds-wait">'+esc(name(author))+'</span>',d.status?sheetShortDay(submittedAt(d)):'')+steps.join('')+'</div></div>';
@@ -118,7 +124,7 @@ function officialLetter(d,v,html){
  return '<div class="ds-letterhead">'+orgLogoHtml(56)+'<h2>'+esc(data.organization?.name)+'</h2></div>'+
   '<dl class="ds-letter-to"><div><dt>수신</dt><dd>'+esc(v['수신']||'')+'</dd></div><div><dt>(경유)</dt><dd>'+esc(v['경유']||'')+'</dd></div><div><dt>제목</dt><dd><strong>'+esc(d.title||'제목 없음')+'</strong></dd></div></dl>'+
   sheetBody(html)+'<div class="ds-sender"><strong>'+esc(sender)+'</strong>'+(d.seal?'<img src="'+esc(d.seal)+'" alt="직인">':'')+'</div>'+
-  '<div class="ds-letter-foot"><p class="ds-letter-signs">'+signer(sheetAuthor(d),'')+steps.map(s=>signer(s.id,s.state==='approved'?' <em>'+(s.own?'전결 ':'')+esc(sheetShortDay(s.at))+'</em>':s.state==='none'?'':' <em>'+stepWords[s.state]+'</em>')).join('')+'</p>'+
+  '<div class="ds-letter-foot"><p class="ds-letter-signs">'+signer(sheetAuthor(d),'')+steps.map(s=>signer(s.id,s.state==='approved'?' <em>'+(s.by?'대결 '+esc(name(s.by))+' ':s.own||s.final?'전결 ':'')+esc(sheetShortDay(s.at))+'</em>':s.state==='none'?'':' <em>'+stepWords[s.state]+'</em>')).join('')+'</p>'+
   '<p>시행 '+esc(sheetNo(d))+(d.status==='approved'?' ('+esc(sheetDay(steps.at(-1)?.at||d.updated_at))+')':'')+'</p>'+(address||l.homepage?'<p>'+esc([address,l.homepage].filter(Boolean).join('  /  '))+'</p>':'')+(contact?'<p>'+esc(contact)+'</p>':'')+'</div>';
 }
 
@@ -162,10 +168,11 @@ function resolutionSheet(d,lines,out){
   kv([['건명',d.title,true],[out?'받는 곳':'내는 곳',party],[out?'지출 예정일':'수입 예정일',due],proof!==null&&['증빙 번호',proof,true],...baseMeta(d)])+sheetBody(sheetPlain((proof!==null?note.slice(1):note).join('\n')),'적요')+
   askLine(out?'위와 같이 지출하고자 합니다.':'위와 같이 수입하고자 합니다.',d,'결의자')+sheetFoot();
 }
+const weekWords=min=>sheetHours(min)+(min>3120?' (1주 52시간을 '+sheetHours(min-3120)+' 넘습니다)':' (52시간까지 '+sheetHours(3120-min)+' 남음)');
 function overtimeSheet(d,lines,report){
- const [,day,span,rest,...tail]=lines,r=/^휴게 (\d+)분 \/ (\d+)분$/.exec(rest||''),diff=/^신청 (\d+)분 \/ 차이 (-?\d+)분$/.exec(tail[0]||'');
+ const [,day,span,rest,...more]=lines,week=!report&&/^그 주 예상 근무 (\d+)분$/.exec(more[0]||''),tail=week?more.slice(1):more,r=/^휴게 (\d+)분 \/ (\d+)분$/.exec(rest||''),diff=/^신청 (\d+)분 \/ 차이 (-?\d+)분$/.exec(tail[0]||'');
  if(!r||!/ ~ /.test(span||'')||report&&!diff)return null;
- return sheetHead(d,report?'초과근무 결과보고서':'초과근무 신청서')+kv([['근무자',sheetWho(d.author_id)],['소속',sheetDept(d.author_id)],['근무일',day],['근무 시각',span],['휴게시간',r[1]+'분'],['문서번호',sheetNo(d)]])+
+ return sheetHead(d,report?'초과근무 결과보고서':'초과근무 신청서')+kv([['근무자',sheetWho(d.author_id)],['소속',sheetDept(d.author_id)],['근무일',day],['근무 시각',span],['휴게시간',r[1]+'분'],['문서번호',sheetNo(d)],week&&['그 주 예상 근무',weekWords(+week[1]),true]])+
   '<div class="ds-figures">'+(report?[['신청한 시간',sheetHours(+diff[1])],['실제 근무',sheetHours(+r[2])],['차이',(+diff[2]>0?'+':+diff[2]<0?'−':'')+sheetHours(Math.abs(+diff[2]))]]:[['신청 시간',sheetHours(+r[2])]]).map(([k,x])=>'<div><small>'+k+'</small><strong>'+esc(x)+'</strong></div>').join('')+'</div>'+
   sheetBody(sheetPlain(tail.slice(report?1:0).join('\n')),report?'한 일과 결과':'초과근무 사유')+askLine(report?'위와 같이 근무한 결과를 보고합니다.':'위와 같이 초과근무를 신청합니다.',d,report?'보고자':'신청인')+toOrg();
 }

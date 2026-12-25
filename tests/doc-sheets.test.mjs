@@ -131,3 +131,25 @@ test('a performance review without its totals is shown as written', () => {
   has(html, '합계 없음');
   assert.doesNotMatch(html, /ds-figures/);
 });
+
+test('a deputy signs in the absent approver’s box, also when both names appear in the line', () => {
+  const by = [{ actor_id: 'a', action: '문서 상신', created_at: at }, { actor_id: 'c', action: '대결 승인', detail: '', created_at: at }, { actor_id: 'c', action: '결재 승인', detail: '', created_at: at }];
+  context.d = doc('일반 기안', 'x', { history: by });
+  const steps = JSON.parse(vm.runInContext('JSON.stringify(approvalSteps(d).map(s=>[s.id,s.by,s.own]))', context));
+  assert.deepEqual(steps, [['b', 'c', false], ['c', '', false]]);
+  has(sheet(context.d), '<em>대결</em>');
+  context.d = doc('일반 기안', 'x', { step: 0, status: 'rejected', history: [by[0], { ...by[1], action: '대결 반려', detail: '사유' }] });
+  assert.equal(vm.runInContext('approvalSteps(d)[0].by+approvalSteps(d)[0].note', context), 'c사유');
+});
+test('a finalised document marks the finaliser, skips the rest and seals the last box', () => {
+  context.d = doc('일반 기안', 'x', { approvers: ['b', 'a', 'c'], step: 3, history: [{ actor_id: 'a', action: '문서 상신', created_at: at }, { actor_id: 'b', action: '전결 승인', detail: '의견', created_at: at }] });
+  const steps = JSON.parse(vm.runInContext('JSON.stringify(approvalSteps(d).map(s=>[s.state,s.final,s.seal,s.note]))', context));
+  assert.deepEqual(steps, [['approved', true, '', '의견'], ['skipped', false, '', ''], ['skipped', false, 'b', '']]);
+  has(sheet(context.d), '<em>전결</em>', '생략', ' 전결</span>');
+});
+test('an overtime request shows the week it leads to, and older requests still open', () => {
+  const text = week => '초과근무 신청\n2026-12-24\n18:00 ~ 21:00\n휴게 0분 / 180분\n' + week + '행사';
+  has(sheet(doc('초과근무 신청', text('그 주 예상 근무 3300분\n'))), '55시간 (1주 52시간을 3시간 넘습니다)');
+  has(sheet(doc('초과근무 신청', text('그 주 예상 근무 2580분\n'))), '43시간 (52시간까지 9시간 남음)');
+  assert.ok(!sheet(doc('초과근무 신청', text(''))).includes('그 주 예상'));
+});

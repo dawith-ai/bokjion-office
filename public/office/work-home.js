@@ -3,15 +3,15 @@ function eligibleResultRequests(){const hr=data.modules.hr||[];return hr.filter(
 function readyExpenseRequests(){const m=data.modules,active=new Set((m.accounting||[]).filter(r=>['pending','approved'].includes(r.status)).map(r=>r.expense_id));return (m.expenses||[]).filter(x=>x.status==='approved'&&!x.paid_at&&!active.has(x.id))}
 /* 처리할 일을 종류와 관계없이 한 목록으로 모은다. 버튼은 바로 다음 단계로 이동한다. */
 function homeTodos(){
- const me=data.user.id,out=[];
- for(const d of data.documents||[])if(d.status==='pending'&&d.approvers[d.step]===me)out.push([isOwnFinal(d,d.step)?'전결':'결재',d.title,esc(d.kind)+' · '+esc(name(d.author_id))+' · '+date(d.created_at),btn('열어서 결재','doc',d.id,'primary')]);
+ const out=[];
+ for(const d of data.documents||[])if(canDecide(d))out.push([isActing(d)?'대결':isOwnFinal(d,d.step)?'전결':'결재',d.title,esc(d.kind)+' · '+esc(name(d.author_id))+(isActing(d)?' · '+esc(name(d.approvers[d.step]))+'님 대신':' · '+date(d.created_at)),btn('열어서 결재','doc',d.id,'primary')]);
  for(const r of eligibleResultRequests())out.push(['초과근무 보고',r.work_date+' '+duration(r.minutes),'승인된 초과근무의 실제 근무시간을 적어 주세요',btn('결과 쓰기','flow-hr',r.id)]);
  if(['admin','finance'].includes(data.role))for(const r of readyExpenseRequests())out.push(['지출 결의',r.title,esc(bName(r.line_id))+' · '+fmt(r.amount)+'원',btn('결의서 쓰기','flow-expense',r.id)]);
  const unread=data.documentCounts?.shared_unread||0;
  if(unread)out.push(['공람','읽지 않은 참조·공람 문서 '+unread+'건','열어 보면 확인한 시각이 남습니다',btn('목록 보기','doc-scope','shared')]);
  for(const w of data.metricLinks?.waiting||[])out.push(['실적 반영',w.title,'승인됐지만 사업 실적에 아직 더해지지 않은 값 '+w.count+'건',btn('열어서 반영','doc',w.doc_id)]);
  for(const d of (data.drafts||[]).slice(0,3))out.push(['쓰던 문서',d.title||'제목 없음',date(d.updated_at)+' 저장',btn('이어 쓰기','edit-draft',d.id)]);
- return out;
+ return [...out,...hrTodos()];
 }
 function homeProgress(docs){
  return docs.length?'<ul class="list">'+docs.slice(0,6).map(d=>{const n=d.approvers.length,now=d.approvers[d.step];return '<li><button class="doc" data-doc="'+esc(d.id)+'"><strong>'+esc(d.title)+'</strong><span class="progress" aria-hidden="true">'+d.approvers.map((_,i)=>'<i class="'+(i<d.step?'on':i===d.step?'now':'')+'"></i>').join('')+'</span><span class="muted">'+n+'단계 중 '+(d.step+1)+'단계 · '+esc(name(now))+'님이 볼 차례</span></button></li>'}).join('')+'</ul>':'<p class="empty">결재 중인 내 문서가 없습니다.</p>';
@@ -30,11 +30,11 @@ function renderWorkHome(box){
  const time=x=>x?new Date(x).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Seoul'}):'--:--';
  const day=(now.getUTCMonth()+1)+'월 '+now.getUTCDate()+'일 '+'일월화수목금토'[now.getUTCDay()]+'요일';
  const stale=open&&open.work_date!==today;
- const waiting=data.documentCounts?.pending??0,shown=todos.filter(t=>['결재','전결'].includes(t[0])).length;
+ const waiting=data.documentCounts?.pending??0,shown=todos.filter(t=>['결재','전결','대결'].includes(t[0])).length;
  box.innerHTML='<div class="home-top"><div><h1>'+day+'</h1><p>'+(todos.length?'처리할 일이 '+(todos.length-shown+Math.max(shown,waiting))+'건 있습니다.':'지금 처리할 일이 없습니다.')+'</p></div>'+
  (!orgModuleOn('hr')&&!open?'':'<div class="clock"><dl><div><dt>출근</dt><dd>'+time(rec?.check_in)+'</dd></div><div><dt>퇴근</dt><dd>'+time(rec?.check_out)+'</dd></div></dl>'+(open?btn('퇴근하기','clock','attendance_out','primary'):rec?'':btn('출근하기','clock','attendance_in','primary'))+'</div>')+'</div>'+
  (stale?'<p class="notice">'+esc(open.work_date)+'에 퇴근 기록이 빠졌습니다. 지금 퇴근을 누르면 현재 시각으로 기록되니, 누른 뒤 근태 화면에서 정정을 신청하세요.</p>':'')+
- startGuide()+
+ delegationNotices()+startGuide()+
  '<div class="home-columns"><section class="panel"><div class="row"><h2>처리할 일</h2>'+(waiting>shown?'<button data-doc-scope="pending">결재 대기 전체 보기</button>':'')+'</div>'+
  (todos.length?'<ul class="list todo">'+todos.slice(0,12).map(([kind,title,meta,button])=>'<li><span class="todo-kind">'+kind+'</span><div><strong>'+esc(title)+'</strong><span class="muted">'+meta+'</span></div>'+button+'</li>').join('')+'</ul>':'<p class="empty">결재할 문서와 미뤄 둔 보고가 모두 끝났습니다.</p>')+'</section>'+
  '<div><section class="panel"><div class="row"><h2>내가 올린 문서</h2><button data-doc-scope="mine" class="doc-link">모두 보기</button></div>'+homeProgress(mine)+'</section>'+homeShortcuts()+'</div></div>'+startGuideFooter();
