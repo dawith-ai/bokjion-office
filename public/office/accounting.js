@@ -137,7 +137,7 @@ function accRenderReport(target){
   const s=state.snapshot,range=100,n=s.ledger.length,start=state.page*range,rows=s.ledger.slice(start,start+range),money=accReportMoney;
   const totals=t=>[esc(t.count),money(t.income),money(t.expense),money(t.net)];
   target.innerHTML='<p class="muted">조회 기준 '+esc(date(s.generated_at))+' · '+esc(s.start)+' ~ '+esc(s.end)+' · '+esc(s.total.count)+'건</p>'+
-    '<div class="flat-stats"><div>수입<strong>'+money(s.total.income)+'</strong></div><div>지출<strong>'+money(s.total.expense)+'</strong></div><div>순수입·지출 차액<strong>'+money(s.total.net)+'</strong></div><div>차변 / 대변<strong>'+money(s.total.debit)+' / '+money(s.total.credit)+'</strong></div></div>'+
+    '<div class="flat-stats"><div>수입<strong>'+money(s.total.income)+'</strong></div><div>지출<strong>'+money(s.total.expense)+'</strong></div><div>순수입·지출 차액<strong>'+money(s.total.net)+'</strong></div><div>차변 / 대변<strong>'+money(s.total.debit)+' / <wbr>'+money(s.total.credit)+'</strong></div></div>'+
     (s.legacy.count?'<p class="notice">결의 기능 도입 전에 집행한 '+esc(s.legacy.count)+'건 ('+money(s.legacy.amount)+')은 분개 원장이 없어 보고서 합계에 포함되지 않습니다. 기존 집행 원장과 대조해 주세요.</p>':'')+
     '<div class="row"><h3>월별 합계</h3><button type="button" data-acc-report-export="months">월별 CSV</button></div>'+
     table(['월','거래(건)','수입','지출','차액'],s.months.map(r=>[esc(r.month),...totals(r)]))+

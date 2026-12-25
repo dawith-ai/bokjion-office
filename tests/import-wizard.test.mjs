@@ -59,7 +59,7 @@ test('owner resolves by id, then e-mail, then a unique name', async () => {
 test('budgets: validation, tenant scope, duplicates and all-or-nothing writes', async () => {
   const bad = await call('budgets', 'preview', [budget('S01'), budget('S01'), budget('OLD'), budget('X01'), budget('S02', ''), budget('S02', '운영비', '자부담', -1), budget('S02', '운영비', '자부담', 1.5), budget('S02', '운영비', '자부담', 1e12 + 1)]);
   assert.deepEqual(bad.errors.map(e => e.row), [3, 4, 5, 6, 7, 8, 9]);
-  assert.match(bad.errors[1].message, /사업 코드를 먼저 등록/);
+  assert.match(bad.errors[1].message, /사업을 찾을 수 없습니다/);
   await call('budgets', 'commit', [budget('S01'), budget('X01')], { status: 400 });
   assert.equal(count('budget_lines'), 0);
   const rows = (await call('budgets', 'preview', [budget('S01', '급식비', '보조금', '1200'), budget('S02', '급식비', '보조금', 1e12)])).rows;
@@ -112,4 +112,12 @@ test('finance staff import budget lines, and losing the role mid-request blocks 
   assert.equal((await call('budgets', 'commit', [budget('S01', '회계 담당 등록')], { role: 'finance' })).count, 1);
   assert.equal(count('budget_lines'), before + 1);
   promote();
+});
+test('a sheet may name the project instead of its code, and spaced-out names still match', async () => {
+  sql.prepare("UPDATE projects SET name='경로 식당' WHERE id='p1'").run();
+  const ok = await call('budgets', 'preview', [budget('경로식당', '새 과목')]);
+  assert.deepEqual([ok.errors, ok.rows[0].code], [[], 'S01']);
+  sql.prepare("UPDATE projects SET name='경로식당' WHERE id='p2'").run();
+  assert.match((await call('budgets', 'preview', [budget('경로식당', '새 과목')])).errors[0].message, /여러 개/);
+  assert.equal((await call('projects', 'preview', [{ code: 'Z', name: '사업', owner: '김 복 지' }])).rows[0].ownerId, 'kim');
 });

@@ -57,7 +57,7 @@ test('total rows and spacers are skipped with original row numbers',()=>{
  assert.match(r.errors[0].message,/정수/);assert.match(r.errors[1].message,/병합/);assert.match(r.errors[2].message,/3행/);
 });
 test('required and doubled columns stop before any request',()=>{
- assert.throws(()=>build([['사업명'],['돌봄']],'projects'),/필수 열을 연결하세요: 사업코드/);
+ assert.throws(()=>build([['예산과목','재원','본예산'],['급식비','보조금','1']],'budgets'),/필수 열을 연결하세요: 사업코드/);
  assert.throws(()=>run('migBuild({rows:R,header:0,map:{code:0,name:0},type:"projects"})',{R:[['코드'],['A']]}),/같은 열/);
  assert.throws(()=>build([['코드','지표','단위'],['A','인원','명']],'metrics'),/월별/);
  assert.throws(()=>build([['코드','사업명'],...Array.from({length:5001},(_,i)=>['S'+i,'이름'])],'projects'),/5,000행/);
@@ -121,4 +121,37 @@ test('section renders escaped names, five types and hides retired staff',()=>{
  const html=run('migrationSection()',{},x);
  for(const t of ['기존 자료 가져오기','사업 목록','예산 편성','월별 목표·실적','직원 초대','연차 부여','열 연결 확인','&lt;b>','&lt;돌봄>'])assert.ok(html.includes(t),t);
  assert.ok(!html.includes('떠난 사람')&&!html.includes('undefined')&&!html.includes('style='));
+});
+test('merged text cells are read from their first row, amounts are not, and named subtotals are skipped',()=>{
+ const rows=[['사업명','과목','재원','예산액'],['경로식당','급식비','보조금','1,000'],['','운영비','','500'],['','사무비 소계','','1,500'],['','수용비','','']];
+ const r=build(rows,'budgets',{merges:[[0,1,4],[2,1,4],[3,2,4]]});
+ assert.deepEqual(r.records.map(x=>x.data),[{code:'경로식당',account:'급식비',fund:'보조금',amount:1000},{code:'경로식당',account:'운영비',fund:'보조금',amount:500}]);
+ assert.deepEqual(r.skipped,[4]);assert.deepEqual(r.errors.map(e=>e.row),[5]);assert.match(r.errors[0].message,/본예산 칸이 비어/);
+ assert.equal(build([['코드','사업명'],['','가'],['A','나']],'projects',{merges:[[0,0,1]]}).errors.length,1,'a merged title never fills data');
+});
+test('a project sheet without codes is numbered past the existing ones and never registered twice',()=>{
+ const rows=[['사업명','담당'],['경로식당','김복지'],['방과후 1-1',''],['방과후 11',''],['경로 식당',''],['이미있음','']];
+ const r=build(rows,'projects',{ownerId:'me',existing:[{code:'S002',name:'이미 있음'}]});
+ assert.deepEqual(r.records.map(x=>[x.data.code,x.data.name]),[['S001','경로식당'],['S003','방과후 1-1'],['S004','방과후 11']]);
+ assert.deepEqual(r.errors.map(e=>e.row),[5,6]);assert.ok(r.numbered);
+ assert.deepEqual(build([['연번','사업명'],['1','가'],['합계','3개 사업']],'projects').skipped,[3]);
+ assert.match(build([['사업코드','사업명'],['','가']],'projects').errors[0].message,/사업코드 칸이 비어/);
+});
+test('a password-protected workbook is explained',async()=>{
+ const x=context({XlsxLite:{read:async()=>{throw Error('no')}},f:{name:'a.xlsx',size:9,arrayBuffer:async()=>Uint8Array.from([208,207,17,224,1]).buffer}});
+ await assert.rejects(vm.runInContext('migLoad(f,"")',x),/암호/);
+});
+test('merged totals are skipped, real names ending in 합계 are kept outside budgets',()=>{
+ const rows=[['사업명','과목','재원','예산액'],['가','급식비','보조금','1'],['합계','','','1'],['','','','1']];
+ const r=build(rows,'budgets',{merges:[[0,2,3]]});
+ assert.deepEqual([r.skipped,r.errors],[[3,4],[]]);
+ assert.equal(build([['사업코드','성과지표','단위','1월목표'],['A','이용인원 합계','명','3']],'metrics').records.length,1);
+ assert.deepEqual(build([['이름','연차'],['김복지','15'],['합계','15']],'leave').skipped,[3]);
+ assert.equal(run('migSkipped(rows,[3,4])',{rows}),'3행 합계, 4행 이름 없음');
+});
+test('after a lost response, re-reading the projects numbers the rest without a clash',()=>{
+ const rows=[['사업명'],...Array.from({length:6},(_,i)=>['사업 '+i])],first=build(rows,'projects').records;
+ const again=build(rows,'projects',{existing:first.slice(0,4).map(r=>r.data),done:new Set([2,3])});
+ assert.deepEqual(again.errors.map(e=>[e.row,/이미 등록된/.test(e.message)]),[[4,true],[5,true]]);
+ assert.deepEqual(again.records.map(r=>r.data.code),['S005','S006']);
 });

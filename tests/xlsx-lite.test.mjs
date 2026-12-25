@@ -41,3 +41,8 @@ test('xlsx limits rows and columns and refuses unsupported books',async()=>{
  await assert.rejects(XlsxLite.read(await fixture(row(1),{pr:'date1904="1"'})),/^Error: 1904 날짜 체계 엑셀은 CSV로 저장한 후 가져오세요\.$/);
  await assert.rejects(XlsxLite.read(await ZipLite.write([{name:'a.txt',data:'x'}])),/XLSX/);
 });
+test('xlsx reports vertical merges only',async()=>{
+ const book=await ZipLite.read(await fixture('<row r="1"><c r="A1"><v>1</v></c></row><row r="3"><c r="B3"><v>2</v></c></row>'));
+ const files=[...book].map(([name,data])=>({name,data:name.endsWith('sheet1.xml')?new TextDecoder().decode(data).replace('</sheetData>','</sheetData><mergeCells count="3"><mergeCell ref="A1:A3"/><mergeCell ref="B1:D1"/><mergeCell ref="AA2:AB1048576"/></mergeCells>'):data}));
+ assert.deepEqual(plain(await XlsxLite.read(await ZipLite.write(files)))[0].merges,[[0,0,2],[26,1,2]]);
+});

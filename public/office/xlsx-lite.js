@@ -7,6 +7,7 @@ const XlsxLite=(()=>{
   // 후리가나(rPh)는 셀 글자가 아니다.
   const rich=n=>n.children.map(c=>c.name==='t'?XmlLite.text(c):c.name==='r'?rich(c):'').join('');
   const pad=n=>String(n).padStart(2,'0');
+  const index=letters=>[...letters].reduce((a,x)=>a*26+x.charCodeAt(0)-64,0);
 
   function isDate(id,code){
     if((id>=14&&id<=22)||(id>=27&&id<=36)||(id>=50&&id<=58))return true;
@@ -54,7 +55,7 @@ const XlsxLite=(()=>{
         rowNo=Number(row.attrs.r)||rowNo+1;let col=0;const cells=[];
         for(const c of kids(row,'c')){
           const letters=/^[A-Z]{1,3}/.exec(c.attrs.r||'')?.[0];
-          col=letters?[...letters].reduce((a,x)=>a*26+x.charCodeAt(0)-64,0):col+1;
+          col=letters?index(letters):col+1;
           const v=value(c);if(v==='')continue; // 서식만 있는 빈 칸은 한도에 넣지 않는다.
           if(col>maxCols)throw new Error('"'+name+'" 시트가 200열을 넘습니다. 필요한 열만 남겨 주세요.');
           cells[col-1]=v;
@@ -63,7 +64,12 @@ const XlsxLite=(()=>{
         if(rowNo>maxRows)throw new Error('"'+name+'" 시트가 5,000행을 넘습니다. 한 번에 5,000행 이하로 나눠 주세요.');
         rows[rowNo-1]=Array.from(cells,x=>x??'');
       }
-      sheets.push({name,rows:Array.from(rows,r=>r||[])});
+      // 세로로 병합한 칸: [열, 첫 줄, 끝 줄] (0부터)
+      const merges=kids(kids(doc,'mergeCells')[0],'mergeCell').flatMap(m=>{
+        const a=/^([A-Z]{1,3})(\d+):[A-Z]{1,3}(\d+)$/.exec(m.attrs.ref||'');
+        return a&&+a[3]>+a[2]?[[index(a[1])-1,a[2]-1,Math.min(a[3],rows.length)-1]]:[];
+      });
+      sheets.push({name,rows:Array.from(rows,r=>r||[]),...(merges.length?{merges}:{})});
     }
     if(!sheets.length)throw new Error('읽을 수 있는 워크시트가 없습니다.');
     return sheets;
