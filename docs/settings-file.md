@@ -43,6 +43,7 @@ UTF-8 JSON이며 150,000자, 양식 12개, 부서 20개까지입니다. 내보�
     "workHours": { "start": "09:00", "end": "18:00", "breakMinutes": 60 },
     "shifts": [{ "id": "night", "name": "야간", "start": "18:00", "end": "09:00", "breakMinutes": 420 }],
     "workLimit": { "on": true, "hours": 52, "warnHours": 4 },
+    "leaveTypes": [{ "id": "sick", "name": "병가", "pay": "", "limitDays": 0, "note": "" }],
     "approval": { "selfFinal": true }
   },
   "departments": ["운영지원팀"],

@@ -4,7 +4,7 @@ const orgSettingsDefaults=()=>({v:1,facilityType:'',color:'',
  docNumber:{prefix:'',style:'plain',digits:6},hiddenKinds:[],
  workHours:{start:'09:00',end:'18:00',breakMinutes:60},
  approval:{headUserId:'',selfFinal:false,defaultChain:[]},finalApprovers:[],shiftWorkers:[],
- shifts:[],memberHours:[],holidays:[],workLimit:{on:true,hours:52,warnHours:4},leaveRule:{basis:'fiscal',extraDays:0},calendar:{shareLeave:false},assist:{prompt:false},
+ shifts:[],memberHours:[],holidays:[],workLimit:{on:true,hours:52,warnHours:4},leaveRule:{basis:'fiscal',extraDays:0},leaveTypes:[['sick','병가'],['family','경조휴가'],['public','공가'],['care','가족돌봄휴가'],['reward','보상휴가']].map(([id,name])=>({id,name,pay:'',limitDays:0,note:''})),calendar:{shareLeave:false},assist:{prompt:false},
  letterhead:{sender:'',zip:'',address:'',phone:'',fax:'',email:'',homepage:''}});
 const orgSettingsNow=()=>data?.orgSettings?.settings||orgSettingsDefaults();
 const orgModuleOn=key=>orgSettingsNow().modules[key]!==false;

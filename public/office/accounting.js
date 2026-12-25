@@ -27,7 +27,7 @@ function renderAccounting(box){
   const filters=yearProjectFilters();
   const resolve=!orgModuleOn('accounting')&&!ready.length?moduleOffNote:ready.length?form('expense_resolve',
     choice('승인된 미지급 품의','expenseId',ready.map(x=>[x.id,x.expense_date+' · '+x.title+' · '+bName(x.line_id)+' · '+money(x.amount)]))+
-    field('지급처','party','maxlength="100"')+approverFields(),'지출 결의 결재 요청'):
+    field('지급처','party','maxlength="100"')+fileBox('영수증·세금계산서 붙이기 (선택)','아직 받지 않았으면 결재가 끝난 뒤 이 결의서를 열어 붙일 수 있습니다.')+approverFields(),'지출 결의 결재 요청'):
     '<p class="muted">지출 결의를 작성할 미지급 승인 품의가 없습니다.</p>'+btn('지출 품의 작성 화면','tab','budget');
   const receive=!orgModuleOn('accounting')?moduleOffNote:p.length?form('income_resolve',
     '<div class="form-grid">'+choice('사업','projectId',p.map(x=>[x.id,x.code+' · '+x.name]))+
@@ -35,7 +35,7 @@ function renderAccounting(box){
     field('납입처','party','maxlength="100"')+field('수납 예정일','plannedDate',dates)+
     field('수입 과목','account','maxlength="100" placeholder="후원금 수입"')+field('재원','fund','maxlength="80"')+
     field('금액 (원)','amount','type="number" min="1" max="1000000000000"')+field('제목','title','maxlength="150"')+
-    '</div>'+area('수입 내용','reason')+approverFields(),'수입 결의 결재 요청'):
+    '</div>'+area('수입 내용','reason')+fileBox('입금 증빙 붙이기 (선택)','입금 내역, 보조금 교부 통지서 같은 서류입니다.')+approverFields(),'수입 결의 결재 요청'):
     '<p class="muted">선택한 연도에 사업을 먼저 등록해 주세요.</p>'+btn('사업 등록 화면','tab','erp');
   function settle(x) {
     const label=x.expense_id?'지급':'수납';

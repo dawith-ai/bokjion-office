@@ -4,8 +4,8 @@ const hrSummarySnapshots=new WeakMap();
 const hrSummaryModes={pay:'수당',time_off:'보상휴가',review:'개별 검토'};
 const hrSummaryFields=[
   ['recorded_days','출퇴근 기록 일수'],['complete_days','완료 일수'],['open_days','미퇴근 일수'],['invalid_days','오류 일수'],
-  ['elapsed_minutes','체류 시간(분)'],['leave_approved_minutes','승인 휴가(분)'],['leave_pending_minutes','결재 대기 휴가(분)'],
-  ['leave_pending_count','결재 대기 휴가(건)'],['overtime_approved_count','승인 초과근무 신청(건)'],
+  ['elapsed_minutes','체류 시간(분)'],['leave_approved_minutes','승인 휴가(분)'],['other_leave_minutes','승인 휴가 중 연차 외(분)'],['leave_pending_minutes','결재 대기 휴가(분)'],
+  ['leave_pending_count','결재 대기 휴가(건)'],['leave_cancel_pending_count','결재 대기 휴가 취소(건)'],['overtime_approved_count','승인 초과근무 신청(건)'],
   ['overtime_approved_minutes','승인 초과근무 신청(분)'],['overtime_pending_count','대기 초과근무 신청(건)'],
   ['overtime_pending_minutes','대기 초과근무 신청(분)'],['report_approved_count','승인 초과근무 결과(건)'],
   ['report_approved_minutes','승인 초과근무 결과(분)'],['report_pending_count','대기 초과근무 결과(건)'],
@@ -42,7 +42,7 @@ function hrSummaryResult(snapshot){
     esc(r.name)+'<br><small class="muted">'+esc(r.department||'미배정')+'</small>',
     '기록 '+fmt(r.recorded_days)+'일<br>완료 '+fmt(r.complete_days)+' · 미퇴근 '+fmt(r.open_days)+' · 오류 '+fmt(r.invalid_days),
     duration(r.elapsed_minutes),
-    '승인 '+duration(r.leave_approved_minutes)+'<br>대기 '+duration(r.leave_pending_minutes)+' ('+fmt(r.leave_pending_count)+'건)',
+    '승인 '+duration(r.leave_approved_minutes)+(r.other_leave_minutes?'<br>그중 연차 외 '+duration(r.other_leave_minutes):'')+(r.leave_cancel_pending_count?'<br>취소 결재 중 '+fmt(r.leave_cancel_pending_count)+'건':'')+'<br>대기 '+duration(r.leave_pending_minutes)+' ('+fmt(r.leave_pending_count)+'건)',
     '승인 신청 '+fmt(r.overtime_approved_count)+'건 · '+duration(r.overtime_approved_minutes)+'<br>대기 신청 '+fmt(r.overtime_pending_count)+'건 · '+duration(r.overtime_pending_minutes)+
       '<br>승인 결과 '+fmt(r.report_approved_count)+'건 · '+duration(r.report_approved_minutes)+'<br>대기 결과 '+fmt(r.report_pending_count)+'건 · '+duration(r.report_pending_minutes),
     fmt(r.awaiting_report_count)+'건',
@@ -131,7 +131,7 @@ function renderHrAdvanced(box) {
     hrSummaryUI(admin)+
     '<section class="panel"><h2>'+(hireBasis()?'연차 잔액 (입사일 기준)':esc(year)+'년 연차 잔액')+'</h2>'+
     table(['직원','총 부여','승인','결재 대기','신청 가능'],leaveRows)+
-    '<p class="muted">휴가는 시작일 기준으로 휴게시간을 뺀 만큼 연차에서 차감합니다. 기존 신청도 포함하며 대기분은 반려·회수 시 복원합니다. 부여량이 없으면 관리자가 부여한 뒤 신청할 수 있습니다.</p></section>'+leavePlanPanel(year)+allocate+leaveNoticePanel()+
+    '<p class="muted">휴가는 시작일 기준으로 휴게시간을 뺀 만큼 연차에서 차감합니다. 기존 신청도 포함하며 대기분은 반려·회수 시 복원합니다. 부여량이 없으면 관리자가 부여한 뒤 신청할 수 있습니다. 병가처럼 연차가 아닌 휴가는 여기에서 빠지지 않습니다.</p></section>'+leaveUsePanel(year)+leavePlanPanel(year)+allocate+leaveNoticePanel()+
     '<section class="panel"><h2>'+esc(hrMonth)+' 초과근무 보상 현황</h2>'+
     table(['직원','승인 건수','실제 시간','보상 방식'],reports.map(r=>[
       esc(name(r.user_id)),fmt(r.reports),duration(r.minutes),esc(modes[r.mode]||'미지정')]))+
@@ -145,6 +145,7 @@ function renderHrAdvanced(box) {
 function hrAdvancedSubmit(b,f) {
   if(b.action==='hr_correction')b.approvers=approversOf(b);
   const picked=prefix=>Object.keys(b).filter(k=>k.startsWith(prefix)).map(k=>[k.slice(prefix.length),b[k]]);
+  if(b.action==='leave_cancel')return {action:b.action,docId:b.docId,requestIds:picked('cancel:').map(([id])=>id),reason:b.reason,approvers:approversOf(b)};
   if(b.action==='hr_hire_save'){
     const before=id=>data.modules.leavePlan.hires.find(h=>h.user_id===id)?.hire_date||'';
     const rows=picked('hire:').filter(([id,day])=>day!==before(id)).map(([userId,hireDate])=>({userId,hireDate}));
