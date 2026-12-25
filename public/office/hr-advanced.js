@@ -9,7 +9,7 @@ const hrSummaryFields=[
   ['overtime_approved_minutes','승인 초과근무 신청(분)'],['overtime_pending_count','대기 초과근무 신청(건)'],
   ['overtime_pending_minutes','대기 초과근무 신청(분)'],['report_approved_count','승인 초과근무 결과(건)'],
   ['report_approved_minutes','승인 초과근무 결과(분)'],['report_pending_count','대기 초과근무 결과(건)'],
-  ['report_pending_minutes','대기 초과근무 결과(분)'],['awaiting_report_count','결과보고 미상신(건)'],
+  ['report_pending_minutes','대기 초과근무 결과(분)'],['awaiting_report_count','결과보고 미제출(건)'],
   ['correction_pending_count','결재 대기 정정(건)'],['correction_applied_count','반영 완료 정정(건)'],
   ['correction_unapplied_count','승인 후 미반영 정정(건)'],['correction_conflict_count','미반영 중 충돌(건)']
 ];
@@ -121,7 +121,7 @@ function renderHrAdvanced(box) {
       choice('보상 방식','mode',Object.entries(modes))+settingsReason,'보상 방식 저장')):'';
   const fix=form('hr_correction','<div class="form-grid">'+field('출근일','workDate','type="date"')+
     field('출근 시각','start','type="time"')+field('퇴근 시각 (더 이르면 다음 날)','end','type="time"')+
-    '</div>'+area('정정 사유','reason')+approverFields(),'정정 상신');
+    '</div>'+area('정정 사유','reason')+approverFields(),'결재 요청');
   const range=(a,b)=>(a?esc(date(a)):'미기록')+' ~ '+(b?esc(date(b)):'미기록');
   const fixes=corrections.filter(r=>r.work_date.startsWith(hrMonth)).map(r=>[
     docLink(r.doc_id,r.work_date),esc(name(r.user_id)),range(r.old_in,r.old_out),range(r.new_in,r.new_out),

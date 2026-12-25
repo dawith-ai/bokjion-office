@@ -100,7 +100,7 @@ function signBox(d){
  return '<div class="ds-signs"><span class="ds-signs-side" aria-hidden="true">결재</span><div class="ds-signs-row" role="list" aria-label="결재란">'+
   cell('담당',d.status?stampSeal(d,author,name(author)+' 기안'):'<span class="ds-wait">'+esc(name(author))+'</span>',d.status?sheetShortDay(submittedAt(d)):'')+steps.join('')+'</div></div>';
 }
-const sheetHead=(d,title,left='')=>'<div class="ds-head"><div class="ds-head-main">'+sheetOrg()+spaced(title)+left+'</div>'+signBox(d)+'</div>';
+const sheetHead=(d,title,left='')=>sheetOrg()+'<div class="ds-head"><div class="ds-head-main">'+spaced(title)+left+'</div>'+signBox(d)+'</div>';
 const askLine=(text,d,signer)=>'<div class="ds-ask"><p>'+text+'</p><p>'+esc(sheetDay(submittedAt(d)))+'</p><p class="ds-signer">'+signer+' <strong>'+esc(name(sheetAuthor(d)))+'</strong> '+(d.status?stampSeal(d,sheetAuthor(d),'인'):'(인)')+'</p></div>';
 const toOrg=()=>'<p class="ds-to">'+orgLogoHtml(30)+'<strong>'+esc(data.organization?.name)+' 귀하</strong></p>';
 const baseMeta=d=>[['문서번호',sheetNo(d)],['기안일',sheetDay(submittedAt(d))],['기안자',sheetWho(sheetAuthor(d))],['소속',sheetDept(sheetAuthor(d))]];
@@ -111,7 +111,7 @@ const kindSheets={
  '일반 기안':(d,v,html)=>sheetHead(d,'기안서')+kv([...baseMeta(d),...fieldRow(v,[['시행 예정일'],['관련 근거']]),['제목',d.title||'제목 없음',true]])+sheetBody(html)+sheetFoot(),
  '업무 협조':(d,v,html)=>sheetHead(d,'업무 협조전')+'<div class="ds-route"><div><small>보내는 곳</small><strong>'+esc(sheetDept(sheetAuthor(d))||data.organization?.name)+'</strong><span>'+esc(sheetWho(sheetAuthor(d)))+'</span></div><i aria-hidden="true">→</i><div><small>받는 곳</small><strong>'+esc(v['받는 부서']||'받는 부서를 적지 않음')+'</strong><span>'+(v['협조 기한']?esc(sheetText(v['협조 기한']))+'까지':'기한 없음')+'</span></div></div>'+
   kv([['문서번호',sheetNo(d)],['기안일',sheetDay(submittedAt(d))],['제목',d.title||'제목 없음',true]])+sheetBody(html,'협조를 부탁드리는 내용')+sheetFoot(),
- '사업 계획서':(d,v,html)=>'<div class="ds-cover"><div class="ds-head"><div class="ds-head-main">'+sheetOrg()+'</div>'+signBox(d)+'</div><p class="ds-kicker">사업 계획서</p><h2>'+esc(d.title||'제목 없음')+'</h2><p class="ds-byline">'+esc([sheetNo(d),sheetDay(submittedAt(d)),[sheetDept(sheetAuthor(d)),sheetWho(sheetAuthor(d))].filter(Boolean).join(' ')].join('  |  '))+'</p></div>'+
+ '사업 계획서':(d,v,html)=>'<div class="ds-cover">'+sheetOrg()+'<div class="ds-head"><div class="ds-head-main"></div>'+signBox(d)+'</div><p class="ds-kicker">사업 계획서</p><h2>'+esc(d.title||'제목 없음')+'</h2><p class="ds-byline">'+esc([sheetNo(d),sheetDay(submittedAt(d)),[sheetDept(sheetAuthor(d)),sheetWho(sheetAuthor(d))].filter(Boolean).join(' ')].join('  |  '))+'</p></div>'+
   '<h3 class="ds-label">사업 개요</h3>'+kv(fieldRow(v,[['사업 기간'],['사업 대상'],['장소'],['예산']]))+sheetBody(html)+sheetFoot(),
  '사업 결과보고':(d,v,html)=>sheetHead(d,'사업 결과보고서')+kv([['사업명',d.title||'제목 없음',true],['문서번호',sheetNo(d)],['보고일',sheetDay(submittedAt(d))],['보고자',sheetWho(sheetAuthor(d))],['장소',v['장소']||'']])+
   '<div class="ds-figures">'+['사업 기간','참여 인원','집행액'].map(k=>'<div><small>'+k+'</small><strong>'+esc(sheetText(v[k]||'—'))+'</strong></div>').join('')+'</div>'+sheetBody(html)+sheetFoot(),

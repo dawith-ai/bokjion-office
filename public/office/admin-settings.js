@@ -38,7 +38,7 @@ function adminTemplateFields(template) {
   const fields=template?.fields||[];
   const allowed=template?.allowedRoles||[];
   return `<section><h3>작성자 입력 항목</h3>
-    <p class="muted">필요한 항목을 추가하고 필수 입력 여부를 선택하세요. 상신 시 실제 입력값이 결재문서에 표로 기록됩니다.</p>
+    <p class="muted">필요한 항목을 추가하고 필수 입력 여부를 선택하세요. 결재를 요청할 때 적은 값이 결재문서에 표로 기록됩니다.</p>
     <div data-template-fields>${fields.map(adminFieldRow).join('')}</div>
     <button type="button" data-field-add ${fields.length>=12?'disabled':''}>입력 항목 추가</button>
   </section>
