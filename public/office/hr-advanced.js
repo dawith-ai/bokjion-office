@@ -131,7 +131,7 @@ function renderHrAdvanced(box) {
     hrSummaryUI(admin)+
     '<section class="panel"><h2>'+(hireBasis()?'연차 잔액 (입사일 기준)':esc(year)+'년 연차 잔액')+'</h2>'+
     table(['직원','총 부여','승인','결재 대기','신청 가능'],leaveRows)+
-    '<p class="muted">휴가는 시작일 기준으로 휴게시간을 뺀 만큼 연차에서 차감합니다. 기존 신청도 포함하며 대기분은 반려·회수 시 복원합니다. 부여량이 없으면 관리자가 부여한 뒤 신청할 수 있습니다.</p></section>'+leavePlanPanel(year)+allocate+
+    '<p class="muted">휴가는 시작일 기준으로 휴게시간을 뺀 만큼 연차에서 차감합니다. 기존 신청도 포함하며 대기분은 반려·회수 시 복원합니다. 부여량이 없으면 관리자가 부여한 뒤 신청할 수 있습니다.</p></section>'+leavePlanPanel(year)+allocate+leaveNoticePanel()+
     '<section class="panel"><h2>'+esc(hrMonth)+' 초과근무 보상 현황</h2>'+
     table(['직원','승인 건수','실제 시간','보상 방식'],reports.map(r=>[
       esc(name(r.user_id)),fmt(r.reports),duration(r.minutes),esc(modes[r.mode]||'미지정')]))+

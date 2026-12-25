@@ -324,3 +324,38 @@ body:has(.layout) .office-footer{padding-left:calc(var(--side) + 32px)}
 .roster .ledger{min-width:0}.roster .ledger th,.roster .ledger td{padding:6px;white-space:nowrap;text-align:center}.roster .ledger th:first-child,.roster .ledger td:first-child{position:sticky;left:0;z-index:1;min-width:64px;width:auto;background:var(--paper);text-align:left}
 .roster select{min-width:76px;width:100%;margin:0;padding:6px}.roster-day small{display:block;font-weight:400}.roster-day.off{color:var(--stop)}.roster-day.today{text-decoration:underline;text-underline-offset:4px}.roster-key{display:inline-block;margin-right:12px;white-space:nowrap}
 @media(max-width:760px){.roster-head{display:block}.roster-head .actions{margin-top:10px}.roster-head .actions>button{flex:1 1 0;padding-inline:6px}}
+
+/* 새 소식 */
+#news:not(:empty){position:fixed;right:20px;top:calc(var(--bar) + 14px);z-index:55;display:flex;align-items:center;gap:8px;max-width:min(480px,calc(100vw - 32px));padding:12px 14px;border:1px solid var(--line-2);border-left:4px solid var(--brand);border-radius:var(--r);background:var(--paper);box-shadow:0 6px 22px #1b222033}
+#news>div{min-width:0;margin-right:6px}#news strong,#news span{display:block}#news span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2);font-size:14.5px}#news button{flex:none}
+@media print{#news{display:none!important}}
+
+/* 회계 장부 */
+.book-sheet{min-height:0!important}.book-head{margin-bottom:14px}.book-head h3{margin:10px 0 2px;font-size:22px}.book-sheet h4{margin:18px 0 6px;font-size:16px}.book-sheet h4 small{font-weight:400;color:var(--ink-2)}
+.book-sheet .table-scroll{margin:0 0 14px;border:0}.doc-print-sheet .ds-table.book{margin:0;font-size:14px}
+.doc-print-sheet .ds-table.book:not(.ds-ledger) :is(thead,tbody) :is(th,td):not(.num){text-align:left}.doc-print-sheet .ds-table.book :is(th,td){vertical-align:top}.doc-print-sheet .ds-table.book .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.book td:first-child{white-space:nowrap}.book td small{display:block;color:var(--ink-2)}.book .sum td{background:#f3f5f2;font-weight:650;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.book-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 14px;align-items:end;padding:4px 0}.book-row .muted{margin:0 0 12px}
+@media(max-width:700px){.book-row{padding:10px 0;border-bottom:1px solid var(--line)}.ds-table.book{min-width:560px}}
+@media print{.book-sheet .table-scroll{overflow:visible}.ds-table.book{min-width:0;font-size:9pt;line-height:1.35}.doc-print-sheet .ds-table.book :is(th,td){padding:3px 7px}.ds-table.book tr{break-inside:avoid}.book thead{display:table-header-group}}
+
+/* 도장, 증명서, 연차 안내 */
+.ds-stamp{border:0;border-radius:0}.ds-stamp img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+.stamp-now{display:inline-block;padding:10px;border:1px solid var(--line-2);background:#fff}.stamp-now img{display:block;width:88px;height:88px;object-fit:contain}
+.ds-center{text-align:center}.notice-text p{margin:0 0 16px!important}.book-sign{margin-top:26px!important}
+.hours-cell{width:96px;margin:0}
+.date-add{align-items:end;justify-content:flex-start}.date-add label{margin:0}.date-list{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;padding:0;list-style:none}.date-list li:not(.muted){display:flex;align-items:center;gap:4px;padding-left:12px;border:1px solid var(--line-2);border-radius:var(--r)}.date-list button{min-width:var(--tap);min-height:var(--tap);border:0;background:none;font-size:18px}
+
+/* 공용 일정 */
+.cal-names,.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:0;padding:0;list-style:none}.cal-names{margin-top:14px;color:var(--ink-2);font-size:13.5px}.cal-names span{padding:4px 8px}
+.cal+.muted{margin-top:12px}.cal{border-top:1px solid var(--line-2);border-left:1px solid var(--line-2)}.cal-day{position:relative;min-height:104px;padding:6px 6px 26px;border-right:1px solid var(--line-2);border-bottom:1px solid var(--line-2)}
+.cal-day h3{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:14px;font-weight:600}.cal-day h3 small{font-weight:600;color:var(--brand-dark)}.cal-week{display:none}
+.cal-day.out{background:var(--canvas)}.cal-day.out h3{font-weight:400}.cal-day.off h3{color:var(--stop)}.cal-day.today{box-shadow:inset 0 0 0 2px var(--brand)}
+.cal-day ul{margin:0;padding:0;list-style:none}.cal-day li{margin-bottom:3px;padding:2px 6px;border-left:3px solid var(--line-2);font-size:13.5px;line-height:1.4;overflow-wrap:anywhere}
+.cal-day li.event{padding:0;border-color:var(--brand);background:var(--tint)}.cal-day li.event button{width:100%;min-height:26px;padding:2px 6px;border:0;background:none;color:var(--brand-dark);font-size:13.5px;line-height:1.4;text-align:left;justify-content:flex-start;white-space:normal}
+.cal-day li.leave{border-color:var(--wait)}.cal-day li.off{border-color:var(--stop);color:var(--stop)}
+.cal-add{position:absolute;right:2px;bottom:2px;min-width:26px;min-height:26px;padding:0;border:0;background:none;color:var(--ink-2);font-size:17px}.cal-day:hover .cal-add,.cal-add:focus-visible{background:var(--tint)}
+@media(max-width:760px){.cal-names{display:none}.cal{display:block;border-left:0;margin-top:12px}.cal-day{min-height:0;padding:10px 48px 10px 0;border-right:0}.cal-day.today{padding-left:10px}.cal-day.blank:not(.today),.cal-day.out{display:none}.cal-week{display:inline}.cal-day li,.cal-day li.event button{font-size:15px}.cal-day li.event button{min-height:var(--tap)}.cal-add{min-width:var(--tap);min-height:var(--tap)}}
+@media(max-width:700px){#news:not(:empty){left:16px;right:16px;top:calc(var(--bar) + 8px)}}
+.cal-detail{width:min(420px,calc(100vw - 32px));margin:auto;padding:20px 22px;border:1px solid var(--line-2);border-radius:8px;color:var(--ink)}.cal-detail::backdrop{background:rgb(0 0 0/.35)}.cal-detail h3{margin:0;overflow-wrap:anywhere}.cal-detail dl{margin:14px 0 18px}.cal-detail dl div{display:grid;grid-template-columns:84px 1fr;padding:4px 0}.cal-detail dt{color:var(--ink-2)}.cal-detail dd{margin:0;overflow-wrap:anywhere}
+.clock dd{white-space:nowrap}@media(max-width:760px){.clock:has([data-leave-open]){flex-wrap:wrap}.clock:has([data-leave-open]) dl{flex-basis:100%}.clock [data-leave-open],.clock [data-leave-open]+button{flex:1 1 130px}}

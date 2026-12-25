@@ -62,7 +62,7 @@ function renderAccounting(box){
     table(['예정일','구분','결의서','품의 / 증빙','사업 · 거래처','과목 · 재원','금액','상태','처리'],rows.map(x=>[
       esc(x.planned_date),x.expense_id?'지출':'수입',subject(x),source(x),esc(pName(x.project_id)+' · '+x.party),
       esc(x.account+' · '+x.fund),money(x.amount),tag(x.status),settle(x)]))+
-    '</section>'+accReportUI()+'<section class="panel"><div class="row"><h2>분개장</h2><button data-acc-csv>조회 내역 CSV</button></div>'+
+    '</section>'+ledgerSection()+accReportUI()+'<section class="panel"><div class="row"><h2>분개장</h2><button data-acc-csv>조회 내역 CSV</button></div>'+
     '<div class="filterbar"><label>시작일<input data-acc-date="from" '+dates+' value="'+esc(accFrom)+'"></label>'+
     '<label>종료일<input data-acc-date="to" '+dates+' value="'+esc(accTo)+'"></label><button data-acc-clear>연도 전체</button></div>'+
     (accFrom&&accTo&&accFrom>accTo?'<p role="alert">종료일을 시작일 이후로 조정해 주세요.</p>':'')+
@@ -71,6 +71,7 @@ function renderAccounting(box){
     table(['거래일','결의서','사업','재원','거래처','차변','차변액','대변','대변액','기록자'],entries.map(x=>[
       esc(x.entry_date),subject(x),esc(pName(x.project_id)),esc(x.fund),esc(x.party),esc(x.debit),money(x.amount),esc(x.credit),money(x.amount),esc(name(x.actor_id))]))+
     '<p class="muted">거래일은 실제 지급·수납일입니다. 결의 기능 도입 전에 집행한 건은 예산 집행액에만 포함됩니다.</p></section>';
+  void Promise.resolve().then(ledgerLoad);
   box.querySelector('[data-export="accounting"]')?.remove();
   box.querySelector('[data-acc-clear]').onclick=()=>{accFrom=accTo='';render()};
   box.querySelectorAll('[data-acc-date]').forEach(input=>input.onchange=()=>{

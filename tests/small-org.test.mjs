@@ -176,8 +176,8 @@ function screen(overrides = {}) {
   const context = vm.createContext({ document, console, URL, URLSearchParams, window: {}, setTimeout: () => 0, clearTimeout() {}, confirm: () => true });
   vm.runInContext(fs.readFileSync('public/demo/editor.js', 'utf8'), context);
   listeners.length = 0;
-  for (const file of ['zip-lite', 'xml-lite', 'xlsx-lite', 'hwpx-lite', 'csv', 'org-settings', 'work-rules', 'modules', 'operations', 'accounting', 'hr-advanced', 'admin-settings',
-    'migration', 'backup', 'server-backup', 'document-shares', 'delegations', 'metric-links', 'audit-chain', 'invite-link', 'documents', 'work-home', 'office']) {
+  for (const file of ['zip-lite', 'xml-lite', 'xlsx-lite', 'hwpx-lite', 'csv', 'org-settings', 'work-rules', 'modules', 'operations', 'accounting', 'ledgers', 'hr-advanced', 'people', 'calendar', 'admin-settings',
+    'migration', 'backup', 'server-backup', 'document-shares', 'delegations', 'metric-links', 'audit-chain', 'invite-link', 'documents', 'work-home', 'news', 'office']) {
     vm.runInContext(fs.readFileSync(`public/office/${file}.js`, 'utf8').replace(/\nload\(\);\s*$/, ''), context, { filename: file });
   }
   const settings = { ...defaultSettings(), ...overrides.settings };
@@ -239,11 +239,28 @@ test('leave buttons follow the working hours of the organization', () => {
   assert.equal(form.elements.breakMinutes.dataset.edited, undefined);
 });
 
+test('only yesterday’s open record asks for a clock-out; older ones become a correction to file', () => {
+  const day = n => new Date(Date.now() + 32400000 + n * 864e5).toISOString().slice(0, 10), rec = (n, out = null) => ({ user_id: 'head', work_date: day(n), check_in: new Date(Date.now() + n * 864e5).toISOString(), check_out: out });
+  const see = (attendance, corrections = []) => { const s = screen({ data: { modules: { projects: [], budgets: [], metrics: [], expenses: [], changes: [], hr: [], attendance, metricReviews: [], accounting: [], hrAdvanced: { balances: [], corrections, monthly: [] } } } });
+    return s.run("clockButtons().replace(/<[^>]*data-leave-open[^>]*>/g,'+').replace(/<[^>]+>/g,'|')+'#'+clockTodos().length").replace(/[0-9]+월.[0-9]+일/g, '그날'); };
+  const ago = hours => ({ ...rec(-1), check_in: new Date(Date.now() - hours * 36e5).toISOString() });
+  assert.equal(see([ago(8)]), '|퇴근하기|#0', '밤샘 근무 중');
+  const fix = status => [{ user_id: 'head', work_date: day(-1), status, applied_at: null }];
+  assert.equal(see([]), '|출근하기|#0');
+  assert.equal(see([rec(0)]), '|퇴근하기|#0');
+  assert.equal(see([rec(-1)]), '+오늘 출근하기||그날 근무 퇴근하기|#0');
+  assert.equal(see([rec(-1)], fix('pending')), '+출근하기|#0');
+  assert.equal(see([rec(-1)], fix('rejected')), '+오늘 출근하기||그날 근무 퇴근하기|#0');
+  assert.equal(see([rec(-9)]), '+출근하기|#1');
+  assert.equal(see([rec(0), rec(-1)]), '|퇴근하기|#1');
+  assert.equal(see([rec(0, 'x'), rec(-1), rec(-9)]), '#2');
+});
+
 test('a switched-off menu keeps its records but offers no new work', () => {
   const y = new Date().getFullYear(), modules = { projects: [{ id: 'p', year: y, code: 'S', name: '사업', owner_id: 'head' }],
     budgets: [{ id: 'b', project_id: 'p', account: '급식비', fund: '보조금', original: 10, current: 10, reserved: 0, spent: 0, version: 1 }],
     metrics: [{ id: 'm', project_id: 'p', name: '인원', unit: '명', plan: Array(12).fill(1), actual: Array(12).fill(1), version: 1 }],
-    expenses: [], changes: [], hr: [], attendance: [{ user_id: 'head', work_date: '2026-01-02', check_in: time, check_out: null }], metricReviews: [], accounting: [], hrAdvanced: { balances: [], corrections: [], monthly: [] } };
+    expenses: [], changes: [], hr: [], attendance: [{ user_id: 'head', work_date: new Date(Date.now() + 32400000).toISOString().slice(0, 10), check_in: new Date().toISOString(), check_out: null }], metricReviews: [], accounting: [], hrAdvanced: { balances: [], corrections: [], monthly: [] } };
   const off = { budget: false, accounting: false, performance: false, hr: false }, on = { budget: true, accounting: true, performance: true, hr: true };
   const forms = { erp: /data-action="(project_create|year_copy)"/, budget: /data-action="(budget_|expense_submit)|data-migration-open/,
     performance: /data-action="metric_/, accounting: /data-action="(expense|income)_resolve"/ };

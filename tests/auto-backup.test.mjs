@@ -50,7 +50,7 @@ test('an older database is saved before its structure changes', async t => {
   const root = temporary(t), path = join(root, 'office.sqlite'), folder = join(root, 'backups');
   assert.equal(await backupBeforeUpdate(path, folder), null);
   const sqlite = openDatabase(path);
-  sqlite.exec("DROP TABLE approval_delegations; DROP TABLE member_hires; DROP TABLE work_rosters; DELETE FROM selfhost_migrations WHERE name LIKE 'office/0013%' OR name LIKE 'office/0014%'");
+  sqlite.exec("DROP TABLE approval_delegations; DROP TABLE member_hires; DROP TABLE work_rosters; DROP TABLE ledger_openings; DROP TABLE income_budgets; DROP TABLE member_stamps; DROP TABLE leave_notices; DROP TABLE calendar_events; DELETE FROM selfhost_migrations WHERE name LIKE 'office/0013%' OR name LIKE 'office/0014%' OR name LIKE 'office/0015%' OR name LIKE 'office/0016%'; DROP INDEX hr_doc; CREATE UNIQUE INDEX `hr_doc` ON `hr_requests` (`org_id`,`doc_id`)");
   sqlite.close();
   const saved = await backupBeforeUpdate(path, folder);
   assert.equal(verifyRecoveryFile(saved).current, false);

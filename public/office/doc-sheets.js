@@ -73,6 +73,9 @@ const sheetBody=(html,label='')=>'<div class="ds-body">'+(label?'<h3 class="ds-l
 const sheetPlain=text=>text?DawithEditor.bodyHtml(text):'<p class="ds-none">적은 내용이 없습니다.</p>';
 const nameSeal=(who,label='')=>'<span class="ds-seal'+(who.length>3?' long':'')+'"><span class="sr-only">'+esc(label)+'</span><b aria-hidden="true">'+esc(who.slice(0,4))+'</b></span>';
 
+// 직원이 넣은 도장 그림이 있으면 그것을, 없으면 이름 도장을 찍는다.
+const stampSeal=(d,id,label)=>d.stamps?.[id]?'<span class="ds-seal ds-stamp"><img src="'+esc(d.stamps[id])+'" alt="'+esc(label)+'"></span>':nameSeal(name(id),label);
+
 // 결재선 한 칸마다 지금 상태와 처리한 날짜·의견. 화면 옆 결재선과 종이의 결재란이 함께 쓴다.
 function approvalSteps(d){
  const done=(d.history||[]).filter(h=>/^(결재|대결|전결) (승인|반려)$/.test(h.action));
@@ -92,13 +95,13 @@ const stepWords={approved:'승인',waiting:'대기',rejected:'반려',skipped:'�
 function signBox(d){
  const author=sheetAuthor(d),cell=(title,mark,day)=>'<div class="ds-sign" role="listitem"><span class="ds-sign-title">'+esc(title)+'</span><span class="ds-sign-mark">'+mark+'</span><span class="ds-sign-day">'+esc(day)+'</span></div>';
  const steps=approvalSteps(d).map(s=>cell(memberTitle(s.id)||name(s.id),
-  s.final?'<em>전결</em>':s.seal?nameSeal(name(s.seal),name(s.seal)+' 전결'):s.state==='approved'?(s.by?'<em>대결</em>'+nameSeal(name(s.by),name(s.by)+' 대결'):(s.own?'<em>전결</em>':'')+nameSeal(name(s.id),name(s.id)+' '+(s.own?'전결':'승인'))):
+  s.final?'<em>전결</em>':s.seal?stampSeal(d,s.seal,name(s.seal)+' 전결'):s.state==='approved'?(s.by?'<em>대결</em>'+stampSeal(d,s.by,name(s.by)+' 대결'):(s.own?'<em>전결</em>':'')+stampSeal(d,s.id,name(s.id)+' '+(s.own?'전결':'승인'))):
   s.state==='none'?'<span class="ds-wait">'+esc(memberTitle(s.id)?name(s.id):'')+'</span>':'<span class="ds-'+(s.state==='rejected'?'reject':'wait')+'">'+stepWords[s.state]+'</span>',s.at?sheetShortDay(s.at):''));
  return '<div class="ds-signs"><span class="ds-signs-side" aria-hidden="true">결재</span><div class="ds-signs-row" role="list" aria-label="결재란">'+
-  cell('담당',d.status?nameSeal(name(author),name(author)+' 기안'):'<span class="ds-wait">'+esc(name(author))+'</span>',d.status?sheetShortDay(submittedAt(d)):'')+steps.join('')+'</div></div>';
+  cell('담당',d.status?stampSeal(d,author,name(author)+' 기안'):'<span class="ds-wait">'+esc(name(author))+'</span>',d.status?sheetShortDay(submittedAt(d)):'')+steps.join('')+'</div></div>';
 }
 const sheetHead=(d,title,left='')=>'<div class="ds-head"><div class="ds-head-main">'+sheetOrg()+spaced(title)+left+'</div>'+signBox(d)+'</div>';
-const askLine=(text,d,signer)=>'<div class="ds-ask"><p>'+text+'</p><p>'+esc(sheetDay(submittedAt(d)))+'</p><p class="ds-signer">'+signer+' <strong>'+esc(name(sheetAuthor(d)))+'</strong> '+(d.status?nameSeal(name(sheetAuthor(d)),'인'):'(인)')+'</p></div>';
+const askLine=(text,d,signer)=>'<div class="ds-ask"><p>'+text+'</p><p>'+esc(sheetDay(submittedAt(d)))+'</p><p class="ds-signer">'+signer+' <strong>'+esc(name(sheetAuthor(d)))+'</strong> '+(d.status?stampSeal(d,sheetAuthor(d),'인'):'(인)')+'</p></div>';
 const toOrg=()=>'<p class="ds-to">'+orgLogoHtml(30)+'<strong>'+esc(data.organization?.name)+' 귀하</strong></p>';
 const baseMeta=d=>[['문서번호',sheetNo(d)],['기안일',sheetDay(submittedAt(d))],['기안자',sheetWho(sheetAuthor(d))],['소속',sheetDept(sheetAuthor(d))]];
 
@@ -137,6 +140,8 @@ function readMoney(lines,at){
 }
 const moneyRow=n=>'<div class="ds-money"><span>금액</span><strong>금 '+esc(koreanAmount(n))+'</strong><b>₩'+n.toLocaleString('ko-KR')+'</b></div>';
 const erpSheets={
+ '재직증명서':(d,lines)=>certificateSheet(d,lines),
+ '경력증명서':(d,lines)=>certificateSheet(d,lines),
  '지출 품의':(d,lines)=>{
   const [project,account,f,day,,...reason]=lines,fund=after(f,'재원: '),due=after(day,'예정일: '),amount=readMoney(lines,4);if(fund===null||due===null||!amount)return null;
   return sheetHead(d,'지출 품의서')+moneyRow(amount)+kv([['건명',d.title,true],['사업',project],['예산 과목',account],['재원',fund],['지출 예정일',due],...baseMeta(d)])+sheetBody(sheetPlain(reason.join('\n')),'품의 사유와 산출 근거')+askLine('위와 같이 품의합니다.',d,'품의자')+sheetFoot()},
@@ -144,7 +149,8 @@ const erpSheets={
  '수입 결의':(d,lines)=>resolutionSheet(d,lines,false),
  '휴가 신청':(d,lines)=>{
   const [,span,rest,...reason]=lines,m=/^(.+) ~ (.+)$/.exec(span||''),r=/^휴게 (\d+)분 \/ (\d+)년 연차 (\d+)분$/.exec(rest||'');if(!m||!r)return null;
-  return sheetHead(d,'휴가 신청서')+kv([['신청인',name(d.author_id)],['직위',memberTitle(d.author_id)||roles[data.members?.find(x=>x.user_id===d.author_id)?.role]||''],['소속',sheetDept(d.author_id)],['종류',r[2]+'년 연차'],['시작',m[1]],['끝',m[2]],['쓰는 시간',sheetHours(+r[3])],['휴게시간',r[1]+'분'],['사유',reason.join('\n'),true],['문서번호',sheetNo(d),true]])+
+  const many=/^쉬는 근무일 (\d+)일: (.+)$/.exec(reason[0]||'');if(many)reason.shift();
+  return sheetHead(d,'휴가 신청서')+kv([['신청인',name(d.author_id)],['직위',memberTitle(d.author_id)||roles[data.members?.find(x=>x.user_id===d.author_id)?.role]||''],['소속',sheetDept(d.author_id)],['종류',r[2]+'년 연차'],['시작',m[1]],['끝',m[2]],['쓰는 시간',sheetHours(+r[3])],['휴게시간',r[1]+'분'],...(many?[['쉬는 근무일',many[1]+'일 ('+many[2]+')',true]]:[]),['사유',reason.join('\n'),true],['문서번호',sheetNo(d),true]])+
    askLine('위와 같이 휴가를 신청합니다.',d,'신청인')+toOrg()},
  '초과근무 신청':(d,lines)=>overtimeSheet(d,lines,false),
  '초과근무 결과보고':(d,lines)=>overtimeSheet(d,lines,true),
@@ -177,6 +183,21 @@ function overtimeSheet(d,lines,report){
   sheetBody(sheetPlain(tail.slice(report?1:0).join('\n')),report?'한 일과 결과':'초과근무 사유')+askLine(report?'위와 같이 근무한 결과를 보고합니다.':'위와 같이 초과근무를 신청합니다.',d,report?'보고자':'신청인')+toOrg();
 }
 
+// 재직·경력증명서: 결재 중에는 신청서, 끝나면 증명서로 보인다.
+const certificateNames=['재직증명서','경력증명서'];
+function certificateSheet(d,lines){
+ const [,...rest]=lines,keys=['성명','입사일','퇴사일','소속','직위','담당 업무','용도','제출처'],read=keys.map((k,i)=>after(rest[i],k+': '));
+ if(rest.length!==keys.length||read.some(x=>x===null))return null;
+ const v=Object.fromEntries(keys.map((k,i)=>[k,read[i]])),career=d.kind==='경력증명서',gone=!!v['퇴사일'];
+ const period=sheetText(v['입사일'])+' ~ '+(gone?sheetText(v['퇴사일']):'현재');
+ if(d.status!=='approved')return sheetHead(d,d.kind+' 신청서')+kv([['성명',v['성명']],['재직 기간',period,true],v['소속']&&['소속',v['소속']],v['직위']&&['직위',v['직위']],v['담당 업무']&&['담당 업무',v['담당 업무'],true],['용도',v['용도']],['제출처',v['제출처']],...baseMeta(d)])+askLine('위와 같이 '+(career?'경력':'재직')+'증명서 발급을 신청합니다.',d,'신청인')+toOrg();
+ const l=orgSettingsNow().letterhead||{},steps=approvalSteps(d),contact=[[l.zip&&'우 '+l.zip,l.address].filter(Boolean).join(' '),l.phone&&'전화 '+l.phone].filter(Boolean).join('  /  ');
+ return '<p class="ds-fine">발급번호 '+esc(sheetNo(d))+'</p><div class="ds-letterhead">'+orgLogoHtml(56)+'<h2>'+esc(d.kind)+'</h2></div>'+
+  kv([['성명',v['성명']],['생년월일',''],v['소속']&&['소속',v['소속']],v['직위']&&['직위',v['직위']],['재직 기간',period,true],v['담당 업무']&&['담당 업무',v['담당 업무'],true],['용도',v['용도'],true],v['제출처']&&['제출처',v['제출처'],true]])+
+  '<div class="ds-ask"><p>'+(gone?'위 사람은 우리 기관에서 위와 같이 근무하였음을 증명합니다.':'위 사람은 우리 기관에 재직하고 있음을 증명합니다.')+'</p><p>'+esc(sheetDay(steps.at(-1)?.at||d.updated_at))+'</p></div>'+
+  '<div class="ds-sender"><strong>'+esc(l.sender||data.organization?.name)+'</strong>'+(d.seal?'<img src="'+esc(d.seal)+'" alt="직인">':'')+'</div>'+(contact?'<p class="ds-fine ds-center">'+esc(contact)+'</p>':'');
+}
+
 // 기관 양식으로 쓴 문서: 입력 항목은 표로, 나머지는 종류별 서식에 넣는다.
 function splitTemplateBody(body){
  const text=String(body??''),head='DWDOC1:<h3>양식 입력 항목</h3>';
@@ -196,5 +217,5 @@ function documentSheet(d){
   const html=(extra.length?kv(extra.map(([k,v])=>[k,v==='—'?'':v,v.length>24||v.includes('\n')])):'')+(body||!form.rows.length&&!Object.keys(values).length?DawithEditor.bodyHtml(body):'');
   inner=kindSheets[d.kind]?.(d,values,html)??sheetHead(d,d.kind)+kv([...baseMeta(d),['제목',d.title||'제목 없음',true]])+sheetBody(html)+sheetFoot();
  }
- return '<article class="doc-print-sheet" data-sheet="'+esc(d.kind)+'">'+(['withdrawn','rejected'].includes(d.status)?'<p class="ds-void">'+(d.status==='withdrawn'?'회수한':'반려된')+' 문서입니다</p>':'')+inner+(d.id?'<p class="doc-attachment-print"><b>붙임</b> <span data-attachment-print>확인 중</span></p>':'')+'</article>';
+ return '<article class="doc-print-sheet" data-sheet="'+esc(d.kind)+'">'+(['withdrawn','rejected'].includes(d.status)?'<p class="ds-void">'+(d.status==='withdrawn'?'회수한':'반려된')+' 문서입니다</p>':'')+inner+(d.id&&!certificateNames.includes(d.kind)?'<p class="doc-attachment-print"><b>붙임</b> <span data-attachment-print>확인 중</span></p>':'')+'</article>';
 }

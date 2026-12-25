@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { MAX_ATTACHMENT_BYTES } from '../lib/document-attachments.mjs';
 import { processOffice } from '../lib/office.mjs';
 import {
@@ -35,7 +36,19 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch =>
 const statusError = (status, message) => Object.assign(new Error(message), { status });
 
 function send(res, status, body = '', headers = {}) {
-  res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', ...headers });
+  headers = { 'Content-Type': 'text/plain; charset=utf-8', ...headers };
+  // 몇 해 쓴 기관은 첫 화면 자료가 수백 KB라 휴대전화에서 느리다. 글자 자료만 줄여 보낸다.
+  const type = headers['Content-Type'] = headers['content-type'] ?? headers['Content-Type'];
+  delete headers['content-type'];
+  if (body.length > 1400 && /^text\/|json|javascript|svg/.test(type)) {
+    headers.Vary = 'Accept-Encoding';
+    if (/\bgzip\b(?!\s*;\s*q=0(?:\.0*)?\s*(?:,|$))/.test(res.req.headers['accept-encoding'] ?? '')) {
+      body = gzipSync(body, { level: 5 });
+      headers['Content-Encoding'] = 'gzip';
+      if (headers['Content-Length']) headers['Content-Length'] = body.length;
+    }
+  }
+  res.writeHead(status, headers);
   res.end(body);
 }
 
@@ -53,7 +66,7 @@ function redirect(res, path, cookie) {
 function page(res, status, title, content, headers = {}) {
   send(res, status, `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Dawith 복지온 · ${title}</title>
-<link rel="icon" href="/brand/dawith-ci.webp"><link rel="stylesheet" href="/office/office.css?v=22"></head><body>
+<link rel="icon" href="/brand/dawith-ci.webp"><link rel="stylesheet" href="/office/office.css?v=23"></head><body>
 <a class="skip" href="#main">본문 바로가기</a><header><a class="brand" href="/" aria-label="Dawith 복지온 홈"><img src="/brand/dawith-ci.webp" alt="" width="38" height="38"><span class="brand-text"><strong>복지온</strong><small>by Dawith</small></span></a></header>
 <main id="main"><section class="panel"><h1>${title}</h1>${content}</section></main></body></html>`,
   { 'Content-Type': mime['.html'], ...headers });
