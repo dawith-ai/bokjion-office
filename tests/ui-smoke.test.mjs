@@ -3,7 +3,7 @@
 import vm from 'node:vm';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-const files=['zip-lite','xml-lite','xlsx-lite','hwpx-lite','csv','org-settings','org-presets','start-guide','modules','operations','accounting','hr-advanced','admin-settings','migration','backup','server-backup','document-shares','delegations','metric-links','audit-chain','invite-link','doc-sheets','documents','work-home','office'];
+const files=['zip-lite','xml-lite','xlsx-lite','hwpx-lite','csv','org-settings','work-rules','org-presets','start-guide','modules','operations','accounting','hr-advanced','admin-settings','migration','backup','server-backup','document-shares','delegations','metric-links','audit-chain','invite-link','doc-sheets','documents','work-home','office'];
 const elements={};
 function element(){return {innerHTML:'',textContent:'',hidden:false,addEventListener(){},querySelector(){return {remove(){},addEventListener(){}}},querySelectorAll(){return []},insertAdjacentHTML(_pos,html){this.innerHTML+=html}}}
 const document={getElementById:id=>elements[id]??=(element()),addEventListener(){},querySelectorAll(){return []}};

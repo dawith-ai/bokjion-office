@@ -5,18 +5,18 @@ import fs from 'node:fs';
 import { normalizeSettings, orgSettingsAction, orgSettingsData } from '../lib/org-settings.mjs';
 import { officeAdapter, openDatabase } from '../selfhost/database.mjs';
 
-const source=fs.readFileSync('public/office/org-settings.js','utf8');
+const source=['modules','delegations','org-settings','work-rules'].map(n=>fs.readFileSync('public/office/'+n+'.js','utf8')).join('\n');
 const plain=x=>JSON.parse(JSON.stringify(x));
 const settings=(over={})=>({v:1,facilityType:'',color:'',modules:{budget:true,accounting:true,performance:true,hr:true},positions:[],
  docNumber:{prefix:'',style:'plain',digits:6},hiddenKinds:[],workHours:{start:'09:00',end:'18:00',breakMinutes:60},
- approval:{headUserId:'',selfFinal:false,defaultChain:[]},finalApprovers:[],shiftWorkers:[],
+ approval:{headUserId:'',selfFinal:false,defaultChain:[]},finalApprovers:[],shiftWorkers:[],shifts:[],memberHours:[],holidays:[],workLimit:{on:true,hours:52,warnHours:4},leaveRule:{basis:'fiscal',extraDays:0},
  letterhead:{sender:'',zip:'',address:'',phone:'',fax:'',email:'',homepage:''},...over});
 
 function screen({role='admin',me='head',orgSettings,confirmed=true}={}){
  const sent=[],said=[],style=new Map(),meta={content:'#ffffff',setAttribute(k,v){this[k]=v}};
  const dirty=[];
  const context=vm.createContext({
-  document:{documentElement:{style:{setProperty:(k,v)=>style.set(k,v),removeProperty:k=>style.delete(k)}},querySelector:()=>meta,getElementById:()=>null},
+  document:{addEventListener(){},documentElement:{style:{setProperty:(k,v)=>style.set(k,v),removeProperty:k=>style.delete(k)}},querySelector:()=>meta,getElementById:()=>null},
   main:{querySelectorAll:()=>dirty},confirm:()=>confirmed,say:x=>said.push(x),action:x=>sent.push(x),
   esc:x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
   roles:{admin:'기관 관리자',manager:'결재 관리자',finance:'회계 담당',staff:'일반 직원',retired:'퇴직'},
@@ -108,11 +108,11 @@ test('hidden kinds disappear except the one being edited',()=>{
  assert.ok(run("visibleKinds('회의록').includes('회의록')&&!visibleKinds('회의록').includes('공문')"));
 });
 
-test('settings page has six tabs, one primary button per panel and a label for every input',()=>{
+test('settings page has seven tabs, one primary button per panel and a label for every input',()=>{
  const {page,run}=screen({orgSettings:withSettings({positions:['시설장','팀장']},{logo:'data:image/png;base64,iVBORw0KGgo='})});
- for(const tab of ['display','modules','people','approval']){
+ for(const tab of ['display','modules','people','work','approval']){
   const html=page(tab);
-  assert.equal(html.match(/data-org-tab=/g).length,6);
+  assert.equal(html.match(/data-org-tab=/g).length,7);
   assert.equal(html.match(/aria-pressed="true" ?>[^<]*<\/button>/g).length>=1,true);
   for(const panel of html.split('<section class="panel">').slice(1))assert.equal(panel.match(/<button class="primary"/g)?.length,1,tab);
   assert.doesNotMatch(html,/undefined|null/);
@@ -194,7 +194,7 @@ test('the real server action accepts every form and the page shows the result',a
  assert.deepEqual(s,settings({color:'#1f4b7a',modules:{budget:false,accounting:false,performance:false,hr:true},positions:['팀장','시설장'],docNumber:{prefix:'행복',style:'ho',digits:1},hiddenKinds:['공문'],workHours:{start:'08:30',end:'17:30',breakMinutes:60},approval:{headUserId:'head',selfFinal:true,defaultChain:['lead','head']},letterhead:{sender:'행복복지관장',zip:'',address:'',phone:'02-0',fax:'',email:'',homepage:''}}));
  assert.match(page('display'),/고른 색: 남색/);assert.match(page('display'),/value="행복복지관장"/);
  assert.match(page('approval'),/행복\u00a0제\d{4}-12호/);
- assert.match(page('people'),/value="08:30"/);
+ assert.match(page('work'),/value="08:30"/);
 });
 
 test('unsaved edits in another form are not dropped without asking',()=>{
@@ -203,4 +203,11 @@ test('unsaved edits in another form are not dropped without asking',()=>{
  const send=()=>run("orgSettingsSubmit({action:'org_settings_save',section:'display',color:''},f)");
  send();assert.equal(sent.length,1);
  dirty.push(context.other);send();assert.equal(sent.length,1);
+});
+
+test('saving personal hours keeps the hidden hours of a shift worker',()=>{
+ const kept={userId:'staff',days:[1],start:'09:00',end:'13:00',breakMinutes:0};
+ const {run}=screen({orgSettings:withSettings({shiftWorkers:['staff'],memberHours:[kept,{...kept,userId:'gone'}]})});
+ const out=plain(run("workRuleValue({section:'memberHours',own0user:'lead',own0start:'10:00',own0end:'15:00',own0break:'0',own0day2:'on'})"));
+ assert.deepEqual(out,[{userId:'lead',days:[2],start:'10:00',end:'15:00',breakMinutes:0},kept]);
 });

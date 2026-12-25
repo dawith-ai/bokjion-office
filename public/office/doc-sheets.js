@@ -168,11 +168,11 @@ function resolutionSheet(d,lines,out){
   kv([['건명',d.title,true],[out?'받는 곳':'내는 곳',party],[out?'지출 예정일':'수입 예정일',due],proof!==null&&['증빙 번호',proof,true],...baseMeta(d)])+sheetBody(sheetPlain((proof!==null?note.slice(1):note).join('\n')),'적요')+
   askLine(out?'위와 같이 지출하고자 합니다.':'위와 같이 수입하고자 합니다.',d,'결의자')+sheetFoot();
 }
-const weekWords=min=>sheetHours(min)+(min>3120?' (1주 52시간을 '+sheetHours(min-3120)+' 넘습니다)':' (52시간까지 '+sheetHours(3120-min)+' 남음)');
+const weekWords=(min,top=52)=>sheetHours(min)+(min>top*60?' (1주 '+top+'시간을 '+sheetHours(min-top*60)+' 넘습니다)':' ('+top+'시간까지 '+sheetHours(top*60-min)+' 남음)');
 function overtimeSheet(d,lines,report){
- const [,day,span,rest,...more]=lines,week=!report&&/^그 주 예상 근무 (\d+)분$/.exec(more[0]||''),tail=week?more.slice(1):more,r=/^휴게 (\d+)분 \/ (\d+)분$/.exec(rest||''),diff=/^신청 (\d+)분 \/ 차이 (-?\d+)분$/.exec(tail[0]||'');
+ const [,day,span,rest,...more]=lines,week=!report&&/^그 주 예상 근무 (\d+)분(?: \/ 기준 (\d+)시간)?$/.exec(more[0]||''),tail=week?more.slice(1):more,r=/^휴게 (\d+)분 \/ (\d+)분$/.exec(rest||''),diff=/^신청 (\d+)분 \/ 차이 (-?\d+)분$/.exec(tail[0]||'');
  if(!r||!/ ~ /.test(span||'')||report&&!diff)return null;
- return sheetHead(d,report?'초과근무 결과보고서':'초과근무 신청서')+kv([['근무자',sheetWho(d.author_id)],['소속',sheetDept(d.author_id)],['근무일',day],['근무 시각',span],['휴게시간',r[1]+'분'],['문서번호',sheetNo(d)],week&&['그 주 예상 근무',weekWords(+week[1]),true]])+
+ return sheetHead(d,report?'초과근무 결과보고서':'초과근무 신청서')+kv([['근무자',sheetWho(d.author_id)],['소속',sheetDept(d.author_id)],['근무일',day],['근무 시각',span],['휴게시간',r[1]+'분'],['문서번호',sheetNo(d)],week&&['그 주 예상 근무',weekWords(+week[1],+(week[2]||52)),true]])+
   '<div class="ds-figures">'+(report?[['신청한 시간',sheetHours(+diff[1])],['실제 근무',sheetHours(+r[2])],['차이',(+diff[2]>0?'+':+diff[2]<0?'−':'')+sheetHours(Math.abs(+diff[2]))]]:[['신청 시간',sheetHours(+r[2])]]).map(([k,x])=>'<div><small>'+k+'</small><strong>'+esc(x)+'</strong></div>').join('')+'</div>'+
   sheetBody(sheetPlain(tail.slice(report?1:0).join('\n')),report?'한 일과 결과':'초과근무 사유')+askLine(report?'위와 같이 근무한 결과를 보고합니다.':'위와 같이 초과근무를 신청합니다.',d,report?'보고자':'신청인')+toOrg();
 }

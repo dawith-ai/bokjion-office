@@ -98,3 +98,10 @@ export const memberHires = sqliteTable("member_hires", {
   userId: text("user_id").notNull(),
   hireDate: text("hire_date").notNull(),
 }, t => [primaryKey({ columns: [t.orgId, t.userId] })]);
+
+export const workRosters = sqliteTable("work_rosters", {
+  orgId: text("org_id").notNull(),
+  userId: text("user_id").notNull(),
+  workDate: text("work_date").notNull(),
+  shiftId: text("shift_id").notNull(),
+}, t => [primaryKey({ columns: [t.orgId, t.userId, t.workDate] }), index("work_rosters_date").on(t.orgId, t.workDate)]);
