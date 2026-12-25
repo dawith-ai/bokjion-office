@@ -10,7 +10,7 @@ function harness(){
   const calls=[];
   const context=vm.createContext({
     main:{querySelector:s=>s.includes('status')?status:form},
-    DawithEditor:{sync:()=>true}, document:{addEventListener(){}},window:{addEventListener(){}},
+    DawithEditor:{sync:()=>true},metricLinkRead:()=>[],sharePicked:()=>[],metricLinkSync:async()=>{}, document:{addEventListener(){}},window:{addEventListener(){}},
     FormData:class{[Symbol.iterator](){return Object.entries(fields)[Symbol.iterator]()}},
     Date,JSON,Set,Error,URLSearchParams,clearTimeout(){},setTimeout(){return 1},
     tab:'write',chain:['reviewer'],busy:false,data:{drafts:[]},

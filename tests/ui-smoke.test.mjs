@@ -3,7 +3,7 @@
 import vm from 'node:vm';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-const files=['csv','modules','operations','accounting','hr-advanced','admin-settings','migration','backup','documents','work-home','office'];
+const files=['zip-lite','xml-lite','xlsx-lite','hwpx-lite','csv','modules','operations','accounting','hr-advanced','admin-settings','migration','backup','document-shares','metric-links','audit-chain','invite-link','documents','work-home','office'];
 const elements={};
 function element(){return {innerHTML:'',textContent:'',hidden:false,addEventListener(){},querySelector(){return {remove(){},addEventListener(){}}},querySelectorAll(){return []},insertAdjacentHTML(_pos,html){this.innerHTML+=html}}}
 const document={getElementById:id=>elements[id]??=(element()),addEventListener(){}};
@@ -18,8 +18,8 @@ for(const k of ['home','erp','budget','performance','hr','accounting','settings'
  context.active=k;vm.runInContext('tab=active;render()',context);
  const html=elements.section.innerHTML;
  assert.ok(html.length>20,k);assert.ok(!html.includes('undefined'),k+' rendered undefined');
- if(k==='home'){assert.ok(html.includes('처리할 결재'));assert.ok(html.includes('업무 바로가기'))}
- if(k==='backup')assert.ok(html.includes('기존 ERP 사업·실적 이관'));
+ if(k==='home'){assert.ok(html.includes('처리할 일'));assert.ok(html.includes('내가 올린 문서'))}
+ if(k==='backup')assert.ok(html.includes('기존 자료 가져오기'));
  if(k==='write'){assert.ok(html.includes('contenteditable'));assert.ok(html.includes('임시저장'));assert.ok(html.includes('회의록'))}
  if(k==='docs')assert.ok(html.includes('내 임시저장 문서'));
  if(k==='erp')assert.ok(html.includes('&lt;사업&gt;'),'project names must be escaped');
@@ -35,14 +35,14 @@ const blank=structuredClone(fixture);
 blank.role='admin';blank.members=blank.members.slice(0,1);blank.documents=[];
 blank.modules.projects=[];blank.modules.budgets=[];blank.modules.metrics=[];
 context.blank=blank;vm.runInContext("data=blank;tab='home';render()",context);
-assert.match(elements.section.innerHTML,/결재자 등록 필요/);
+assert.match(elements.section.innerHTML,/결재할 직원 초대/);
 assert.match(elements.section.innerHTML,/data-action="project_create"/);
 assert.doesNotMatch(elements.section.innerHTML,/data-action="budget_create"/);
 vm.runInContext("tab='write';render()",context);
 assert.match(elements.section.innerHTML,/type="submit" disabled>결재 요청/);
 blank.members.push({user_id:'other',name:'팀장',role:'manager'});
 blank.modules.projects=[p];vm.runInContext("tab='home';render()",context);
-assert.match(elements.section.innerHTML,/상신 가능/);
+assert.match(elements.section.innerHTML,/결재자 1명이 있어 지금 올릴 수 있습니다/);
 assert.match(elements.section.innerHTML,/data-action="budget_create"/);
 vm.runInContext("tab='write';render()",context);
 assert.match(elements.section.innerHTML,/type="submit">결재 요청/);

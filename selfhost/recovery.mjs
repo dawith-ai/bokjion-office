@@ -41,7 +41,7 @@ function readOnly(path) {
 }
 
 // Accept an exact known schema version, including its migration ledger. An
-// older known prefix can be migrated in a separate staged restore file.
+// older known prefix (of the office and of the self-host migrations) can be migrated in a separate staged restore file.
 function validateDatabase(sqlite) {
   const integrity = sqlite.prepare('PRAGMA integrity_check').all();
   if (integrity.length !== 1 || integrity[0].integrity_check !== 'ok') {
@@ -54,11 +54,15 @@ function validateDatabase(sqlite) {
     return { name, source, checksum: createHash('sha256').update(source.replace(/\r\n/g, '\n')).digest('hex') };
   });
   const applied = new Map(ledger.map(({ name, checksum }) => [name, checksum]));
-  const office = known.filter(x => x.name.startsWith('office/'));
-  const auth = known.filter(x => x.name.startsWith('selfhost/'));
-  const prefixLength = office.findIndex(x => !applied.has(x.name));
-  const expected = [...office.slice(0, prefixLength < 0 ? office.length : prefixLength), ...auth];
-  if (expected.length !== ledger.length || !expected.every(x => applied.get(x.name) === x.checksum) || !expected.some(x => x.name.startsWith('office/'))) {
+  const appliedPrefix = kind => {
+    const files = known.filter(x => x.name.startsWith(kind));
+    const missing = files.findIndex(x => !applied.has(x.name));
+    return missing < 0 ? files : files.slice(0, missing);
+  };
+  const office = appliedPrefix('office/');
+  const auth = appliedPrefix('selfhost/');
+  const expected = [...office, ...auth];
+  if (!office.length || !auth.length || expected.length !== ledger.length || !expected.every(x => applied.get(x.name) === x.checksum)) {
     throw new Error('Unknown, changed, or incomplete migration ledger; use the matching application version.');
   }
 
@@ -114,11 +118,11 @@ async function saveSnapshot(sourceValue, destinationValue, restore) {
     }
     let report = verifyRecoveryFile(stage);
     if (restore) {
-      // Only the clone is ever migrated. Old browser session tokens must not
-      // become valid again when restoring an earlier backup.
+      // Only the clone is ever migrated. Old browser sessions and sign-up
+      // links must not become valid again when restoring an earlier backup.
       const sqlite = openDatabase(stage);
       try {
-        sqlite.exec('PRAGMA journal_mode=DELETE; DELETE FROM selfhost_sessions;');
+        sqlite.exec('PRAGMA journal_mode=DELETE; DELETE FROM selfhost_sessions; DELETE FROM selfhost_signup_tokens;');
       } finally {
         sqlite.close();
       }

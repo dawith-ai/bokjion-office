@@ -109,7 +109,7 @@ test('CLI snapshot and restore migrate a known older schema only in the recovery
     legacy.exec('CREATE TABLE IF NOT EXISTS selfhost_migrations (name TEXT PRIMARY KEY, checksum TEXT NOT NULL)');
     const known = migrationFiles();
     // Use the initial office schema and the local auth migration.
-    for (const [name, file] of [known[0], known.at(-1)]) {
+    for (const [name, file] of [known[0], known.find(([name]) => name === 'selfhost/001-auth.sql')]) {
       const source = readFileSync(file, 'utf8');
       legacy.exec(source);
       legacy.prepare('INSERT INTO selfhost_migrations VALUES(?,?)').run(name, createHash('sha256').update(source.replace(/\r\n/g,'\n')).digest('hex'));
