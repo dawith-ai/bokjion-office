@@ -13,7 +13,7 @@ const backupLabels = {
 const optionalBackupTables = ['document_registrations','hr_month_closures','invitation_departments','document_shares','audit_chain','document_metric_links','org_settings','member_titles','onboarding_marks','approval_delegations','member_hires'];
 
 function renderBackup(box) {
-  box.innerHTML = migrationSection() + `
+  box.innerHTML = migrationSection() + serverBackupPanel() + `
     <section class="panel">
       <h2>기관 백업</h2>
       <p class="notice">백업 파일에는 직원 이름·이메일, 결재 본문, 근태 기록 등 개인정보가 포함될 수 있습니다. 지정된 저장소에 암호화해 보관하고, 접근 권한을 제한하세요.</p>

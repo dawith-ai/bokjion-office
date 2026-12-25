@@ -34,6 +34,7 @@ function renderBrand(){
 async function load(){try{data=await api();if(!org&&!chooseOrg&&data.organizations?.length===1&&!data.invitations?.length){openOrg(data.organizations[0].id);return}
  // 열어 둔 문서는 목록 자료가 아니라 상세 자료로 다시 그린다. 목록에는 공문의 직인이 없다.
  const open=org&&tab==='docs'&&selected?await api({action:'document_detail',id:selected}).then(r=>r.document,()=>null):null;
+ if(org&&data.role==='admin')await loadServerBackup();else{serverBackup=null;serverBackupAt=0}
  if(!org)manyOrgs=data.organizations?.length>1;serverDocList=null;detailDoc=open;document.getElementById('logout').hidden=false;inviteLinkSupported().then(ok=>{const link=document.getElementById('password');if(link)link.hidden=!ok});applyOrgTheme();renderBrand();render()}catch(e){main.innerHTML='<h1>기관 업무공간</h1><div class="panel"><p>'+esc(e.message)+'</p><div class="actions">'+(e.status===401?'<a class="button primary" href="/signin-with-chatgpt?return_to=/office/index.html" target="_top">로그인</a>':'<button onclick="load()">다시 시도</button>')+'<a class="button" href="/demo/index.html">전체 기능 체험판</a></div></div>'}}
 function home(){if(!leaveComposer())return;chooseOrg=true;resetComposer();projectFilter='';org='';selected='';tab='docs';load()}
 function openOrg(id){chooseOrg=false;resetComposer();docQuery='';docStatus='';docScope='all';projectFilter='';org=id;selected='';tab='home';load()}

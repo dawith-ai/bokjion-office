@@ -133,7 +133,8 @@ async function saveSnapshot(sourceValue, destinationValue, restore) {
     if (['-wal', '-shm', '-journal'].some(suffix => exists(stage + suffix))) {
       throw new Error('SQLite snapshot has unexpected sidecars; no file was published.');
     }
-    const fd = openSync(stage, 'r');
+    // Windows only flushes a file that was opened for writing.
+    const fd = openSync(stage, 'r+');
     try { fsyncSync(fd); } finally { closeSync(fd); }
     assertNew(destination);
     linkSync(stage, destination);

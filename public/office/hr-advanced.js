@@ -63,8 +63,8 @@ function weekPanel(){
   const bar=r=>{const at=x=>Math.min(100,x/w.limit*100).toFixed(1);return '<span class="week-bar '+weekLevel(r,w.limit)+'" aria-hidden="true"><i style="width:'+at(r.expected)+'%"></i><b style="width:'+at(r.recorded)+'%"></b></span>'};
   const words=r=>r.expected>w.limit?'<span class="status rejected">52시간 넘음</span>':weekLevel(r,w.limit)?'<span class="status pending">52시간 가까움</span>':'여유 '+duration(w.limit-r.expected);
   return '<section class="panel"><h2>이번 주 근무시간</h2><p class="muted">'+dayLabel(w.start)+' ~ '+dayLabel(w.end)+'</p>'+
-    '<div class="tight-table">'+table(['직원','이번 주 예상','상태','지금까지','52시간 기준'],[...w.rows].sort((a,b)=>b.expected-a.expected).map(r=>[esc(name(r.user_id)),duration(r.expected),words(r),duration(r.recorded),bar(r)]))+'</div>'+
-    '<p class="muted">출퇴근 기록에서 휴게시간을 빼고, 남은 평일의 정해진 근무시간과 신청한 초과근무를 더한 추정입니다. 공휴일과 교대 근무는 반영하지 못합니다. 1주 52시간 한도는 직원 5명 이상 기관에 적용됩니다.</p></section>';
+    '<div class="tight-table">'+table(['직원','이번 주 예상','상태','지금까지','52시간 기준'],[...w.rows].sort((a,b)=>b.expected-a.expected).map(r=>[esc(name(r.user_id))+(r.shift?'<br><small class="muted">교대 근무</small>':''),r.shift?'기록만 집계':duration(r.expected),words(r),duration(r.recorded),bar(r)]))+'</div>'+
+    '<p class="muted">출퇴근 기록에서 휴게시간을 빼고, 남은 평일의 정해진 근무시간과 신청한 초과근무를 더한 추정입니다. 공휴일은 반영하지 못합니다. 교대 근무로 지정한 직원은 지금까지의 기록과 신청한 초과근무만 세므로, 남은 근무는 근무표로 확인하세요. 1주 52시간 한도는 직원 5명 이상 기관에 적용됩니다.</p></section>';
 }
 // ---- 입사일로 연차 계산 ----
 const leaveGap=year=>(data.modules.leavePlan?.rows||[]).filter(r=>r.year===year).map(r=>({...r,now:data.modules.hrAdvanced.balances.find(b=>b.user_id===r.user_id&&b.year===year)}));
@@ -86,7 +86,7 @@ function leavePlanPanel(year){
 function hrTodos(){
   if(!orgModuleOn('hr'))return [];
   const out=[],w=data.modules.hrAdvanced?.week,admin=data.role==='admin',year=Number(koreaToday().slice(0,4));
-  for(const r of w?.rows||[])if(weekLevel(r,w.limit))out.push(['근무시간',(r.user_id===data.user.id?'나':name(r.user_id)+'님')+'의 이번 주 예상 근무 '+duration(r.expected),r.expected>w.limit?'1주 52시간을 넘습니다':'1주 52시간에 가까워졌습니다',btn('근태 보기','tab','hr')]);
+  for(const r of w?.rows||[])if(weekLevel(r,w.limit))out.push(['근무시간',(r.user_id===data.user.id?'나':name(r.user_id)+'님')+'의 이번 주 '+(r.shift?'기록된':'예상')+' 근무 '+duration(r.expected),r.expected>w.limit?'1주 52시간을 넘습니다':'1주 52시간에 가까워졌습니다',btn('근태 보기','tab','hr')]);
   const short=admin?leaveGap(year).filter(r=>r.minutes>(r.now?.allocated||0)):[];
   if(short.length)out.push(['연차','연차를 더 부여할 직원 '+short.length+'명','입사일로 계산한 연차보다 적게 부여되어 있습니다',btn('확인하기','leave-plan','1')]);
   return out;
