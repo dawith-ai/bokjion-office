@@ -11,25 +11,25 @@ function inviteLinkButton(email) {
   return `<button type="button" data-invite-link="${esc(email)}">가입 링크 복사</button>`;
 }
 
-async function copyInviteLink(b) {
+async function copyAccountLink(b, path, body, label, life) {
   b.disabled = true;
   try {
-    const r = await fetch('/auth/invite-link', {
+    const r = await fetch(path, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: b.dataset.inviteLink }),
+      body: JSON.stringify(body),
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || '가입 링크를 만들지 못했습니다.');
+    if (!r.ok) throw new Error(d.error || label + '를 만들지 못했습니다.');
     try {
       await navigator.clipboard.writeText(d.url);
-      say('가입 링크를 복사했습니다. 7일 안에 한 번만 쓸 수 있습니다. 메신저나 문자로 직원에게 전달하세요.');
+      say(`${label}를 복사했습니다. ${life} 안에 한 번만 쓸 수 있습니다. 메신저나 문자로 직원에게 전달하세요.`);
     } catch {
       // HTTP 접속이거나 브라우저가 복사를 막은 경우
       if (b.nextElementSibling?.matches('[data-invite-url]')) b.nextElementSibling.remove();
-      b.insertAdjacentHTML('afterend', `<input data-invite-url readonly aria-label="가입 링크" value="${esc(d.url)}">`);
+      b.insertAdjacentHTML('afterend', `<input data-invite-url readonly aria-label="${label}" value="${esc(d.url)}">`);
       b.nextElementSibling.focus();
       b.nextElementSibling.select();
-      say('아래 가입 링크를 직접 복사해 직원에게 전달하세요. 7일 안에 한 번만 쓸 수 있습니다.');
+      say(`아래 ${label}를 직접 복사해 직원에게 전달하세요. ${life} 안에 한 번만 쓸 수 있습니다.`);
     }
   } catch (e) {
     say(e.message);
@@ -37,9 +37,18 @@ async function copyInviteLink(b) {
     b.disabled = false;
   }
 }
+function resetLinkButton(userId) {
+  return `<button type="button" data-reset-link="${esc(userId)}">비밀번호 재설정 링크</button>`;
+}
 function inviteLinkClick(b) {
+  if ('resetLink' in b.dataset) {
+    if (confirm('새 비밀번호를 정하는 링크를 만들까요? 발급한 사실은 활동 기록에 남습니다.')) {
+      void copyAccountLink(b, '/auth/reset-link', { userId: b.dataset.resetLink }, '비밀번호 재설정 링크', '24시간');
+    }
+    return true;
+  }
   if (!('inviteLink' in b.dataset)) return false;
-  void copyInviteLink(b);
+  void copyAccountLink(b, '/auth/invite-link', { email: b.dataset.inviteLink }, '가입 링크', '7일');
   return true;
 }
 

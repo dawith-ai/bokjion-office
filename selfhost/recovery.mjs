@@ -122,7 +122,7 @@ async function saveSnapshot(sourceValue, destinationValue, restore) {
       // links must not become valid again when restoring an earlier backup.
       const sqlite = openDatabase(stage);
       try {
-        sqlite.exec('PRAGMA journal_mode=DELETE; DELETE FROM selfhost_sessions; DELETE FROM selfhost_signup_tokens;');
+        sqlite.exec('PRAGMA journal_mode=DELETE; DELETE FROM selfhost_sessions; DELETE FROM selfhost_signup_tokens; DELETE FROM selfhost_reset_tokens;');
       } finally {
         sqlite.close();
       }

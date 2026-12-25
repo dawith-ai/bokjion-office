@@ -15,6 +15,14 @@ export async function openDemo() {
   return create(SQL, await Promise.all(files.map(f => readFile(new URL('drizzle/' + f, root), 'utf8'))));
 }
 
+test('the demo opens at the turn of the year', async t => {
+  for (const now of ['2026-12-25T03:00:00Z', '2026-12-31T14:30:00Z', '2026-12-31T15:30:00Z']) {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse(now) });
+    await openDemo();
+    t.mock.timers.reset();
+  }
+});
+
 test('demo institution is seeded through the real rules and each role sees its own work', async () => {
   const { call } = await openDemo(), origin = 'http://demo.local';
   const [lead, staff, finance, admin] = people;

@@ -2,7 +2,7 @@ const {sharePicker,sharePicked,shareAfterSubmit,shareTabLabel,shareDetail,shareO
  const max=30,labels={cc:'참조',view:'공람'};
  const help={cc:'참조: 결재 진행 중에 문서를 함께 봅니다. 결재 권한은 없습니다.',view:'공람: 결재가 끝난 문서를 돌려 보고 확인을 남깁니다.'};
  const candidates=(author,taken=[])=>data.members.filter(m=>m.user_id!==author&&m.role!=='retired'&&!taken.includes(m.user_id));
- const checks=(members,selected=[])=>'<div class="actions">'+members.map(m=>'<label><input type="checkbox" data-share-user value="'+esc(m.user_id)+'"'+(selected.includes(m.user_id)?' checked':'')+'>'+esc(m.name)+' · '+esc(roles[m.role]||m.role)+'</label>').join('')+'</div>';
+ const checks=(members,selected=[])=>'<div class="actions">'+members.map(m=>'<label><input type="checkbox" data-share-user value="'+esc(m.user_id)+'"'+(selected.includes(m.user_id)?' checked':'')+'>'+esc(memberLabel(m.user_id))+'</label>').join('')+'</div>';
  // Checkboxes carry no name, so they never enter the composer's FormData or autosave.
  const picked=form=>[...form.querySelectorAll('[data-share-user]:checked')].map(x=>x.value);
 

@@ -3,11 +3,11 @@
 import vm from 'node:vm';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-const files=['zip-lite','xml-lite','xlsx-lite','hwpx-lite','csv','modules','operations','accounting','hr-advanced','admin-settings','migration','backup','document-shares','metric-links','audit-chain','invite-link','documents','work-home','office'];
+const files=['zip-lite','xml-lite','xlsx-lite','hwpx-lite','csv','org-settings','org-presets','start-guide','modules','operations','accounting','hr-advanced','admin-settings','migration','backup','document-shares','metric-links','audit-chain','invite-link','doc-sheets','documents','work-home','office'];
 const elements={};
 function element(){return {innerHTML:'',textContent:'',hidden:false,addEventListener(){},querySelector(){return {remove(){},addEventListener(){}}},querySelectorAll(){return []},insertAdjacentHTML(_pos,html){this.innerHTML+=html}}}
-const document={getElementById:id=>elements[id]??=(element()),addEventListener(){}};
-const context=vm.createContext({document,console,Date,JSON,URL,window:{},setTimeout,clearTimeout});
+const document={getElementById:id=>elements[id]??=(element()),addEventListener(){},querySelectorAll(){return []}};
+const context=vm.createContext({document,location:{hostname:'office.example.org'},fetch:async()=>({ok:false,status:404,json:async()=>({error:'offline'})}),console,Date,JSON,URL,window:{},setTimeout,clearTimeout});
 vm.runInContext(fs.readFileSync('public/demo/editor.js','utf8'),context);
 for(const name of files){let s=fs.readFileSync('public/office/'+name+'.js','utf8');if(name==='office')s=s.replace(/\nload\(\);\s*$/,'');vm.runInContext(s,context,{filename:name+'.js'})}
 const y=new Date().getFullYear(),p={id:'p',year:y,code:'S1',name:'<사업>',owner_id:'me'},b={id:'b',project_id:'p',account:'급식비',fund:'보조금',original:100000,current:100000,reserved:40000,spent:0,version:1};
@@ -35,14 +35,14 @@ const blank=structuredClone(fixture);
 blank.role='admin';blank.members=blank.members.slice(0,1);blank.documents=[];
 blank.modules.projects=[];blank.modules.budgets=[];blank.modules.metrics=[];
 context.blank=blank;vm.runInContext("data=blank;tab='home';render()",context);
-assert.match(elements.section.innerHTML,/결재할 직원 초대/);
+assert.match(elements.section.innerHTML,/시험기관 시작하기[\s\S]*직원을 초대하면 결재를 나눠 맡길 수 있습니다/);
 assert.match(elements.section.innerHTML,/data-action="project_create"/);
 assert.doesNotMatch(elements.section.innerHTML,/data-action="budget_create"/);
 vm.runInContext("tab='write';render()",context);
 assert.match(elements.section.innerHTML,/type="submit" disabled>결재 요청/);
 blank.members.push({user_id:'other',name:'팀장',role:'manager'});
 blank.modules.projects=[p];vm.runInContext("tab='home';render()",context);
-assert.match(elements.section.innerHTML,/결재자 1명이 있어 지금 올릴 수 있습니다/);
+assert.match(elements.section.innerHTML,/직원 초대<span class="sr-only"> 완료/);
 assert.match(elements.section.innerHTML,/data-action="budget_create"/);
 vm.runInContext("tab='write';render()",context);
 assert.match(elements.section.innerHTML,/type="submit">결재 요청/);

@@ -10,6 +10,7 @@ test('custom form builder and actual typed input controls stay escaped and role-
    roles:{admin:'관리자',manager:'팀장',finance:'회계',staff:'직원'},
    kinds:['일반 기안','업무 협조'],DawithEditor:{field:()=>'<div>editor</div>'}
  });
+ vm.runInContext(fs.readFileSync('public/office/org-settings.js','utf8'),context);
  vm.runInContext(fs.readFileSync('public/office/admin-settings.js','utf8'),context);
  vm.runInContext(`
   const template={id:'test',version:1,name:'교육 참가',kind:'일반 기안',title:'교육',body:'',

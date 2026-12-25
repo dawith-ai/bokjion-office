@@ -7,9 +7,10 @@ const backupLabels = {
   departments: '부서', member_departments: '직원 부서 배정', approval_templates: '결재 양식',
   hr_month_closures: '근태 월 마감', metric_reviews: '성과 검토 기록', document_registrations: '문서번호 등록대장',
   document_shares: '참조·공람', audit_chain: '활동 기록 확인값', document_metric_links: '문서와 실적 연결',
+  org_settings: '기관 설정', member_titles: '직위', onboarding_marks: '시작 안내 표시',
 };
 // 이 표들이 생기기 전에 받은 백업에는 없을 수 있다. lib/backup.mjs와 같은 목록이다.
-const optionalBackupTables = ['document_registrations','hr_month_closures','invitation_departments','document_shares','audit_chain','document_metric_links'];
+const optionalBackupTables = ['document_registrations','hr_month_closures','invitation_departments','document_shares','audit_chain','document_metric_links','org_settings','member_titles','onboarding_marks'];
 
 function renderBackup(box) {
   box.innerHTML = migrationSection() + `
@@ -30,7 +31,7 @@ function renderBackup(box) {
     </section>
     <section class="panel">
       <h2>백업 파일 검사</h2>
-      <p>파일 형식과 현재 기관 일치 여부, 항목별 건수를 확인합니다. 서버에는 형식·기관 ID·내보낸 시각·건수만 전송됩니다. 검사로 서버 데이터가 변경되지는 않으며 복원은 지원하지 않습니다.</p>
+      <p>파일 형식과 현재 기관 일치 여부, 항목별 건수를 확인합니다. 서버에는 형식⁠·⁠기관 ID⁠·⁠내보낸 시각⁠·⁠건수만 전송됩니다. 검사로 서버 데이터가 변경되지는 않으며 복원은 지원하지 않습니다.</p>
       <form data-action="backup_preview">
         <label>백업 JSON 파일<input type="file" name="backupFile" accept=".json,application/json" required></label>
         <button type="submit">가져오기 미리보기</button>

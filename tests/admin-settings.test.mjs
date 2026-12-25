@@ -107,7 +107,10 @@ const submit = {
   action: "admin_template_submit", templateId, version: 1, title: "인수인계 일정", body: "다음 주 교육 일정 공유",
   kind: "일반 기안", approvers: ["author"],
 };
-await call("owner", org, submit, 400);
+// The author's own step is skipped: the owner's document goes to the other two.
+const { id: ownerDoc } = await call("owner", org, submit, 201);
+assert.deepEqual((await call("owner", org)).documents.find(d => d.id === ownerDoc).approvers, ["first", "second"]);
+await call("owner", org, { action: "withdraw", id: ownerDoc, version: 1 });
 await call("outside", other, submit, 404);
 const { id: firstDoc } = await call("author", org, submit, 201);
 const pending = (await call("author", org)).documents.find(document => document.id === firstDoc);

@@ -24,7 +24,7 @@ function setup(t){
   const q=(s,...a)=>{assert.ok(a.length<100,'D1 bind limit');return db.prepare(s).bind(...a)};
   const role=(org,id)=>sqlite.prepare('SELECT role FROM members WHERE org_id=? AND user_id=?').get(org,id)?.role;
   const ctx=(id,org='org')=>({q,db,org,user:{id},m:{role:role(org,id)},one:async(s,...a)=>q(s,...a).first(),all:async(s,...a)=>q(s,...a).all().results,
-    now:()=>new Date().toISOString(),uuid:()=>crypto.randomUUID(),fail:(status,m)=>{throw Object.assign(Error(m),{status})},
+    now:()=>time,uuid:()=>crypto.randomUUID(),fail:(status,m)=>{throw Object.assign(Error(m),{status})},
     required:(x,n,label)=>{if(typeof x!=='string'||!x.trim()||x.trim().length>n)throw Object.assign(Error(label),{status:400});return x.trim()},result:(d,status=200)=>Response.json(d,{status})});
   const act=async(id,b,org)=>{const r=await documentShareAction(b,ctx(id,org));return {status:r.status,...await r.json()}};
   const add=(id,doc,kind,userIds,org)=>act(id,{action:'doc_share_add',id:doc,kind,userIds},org);
@@ -130,6 +130,7 @@ test('every read path agrees for shared, unshared and other-organization users',
 test('browser helpers escape names, gate the form and record reading once',async()=>{
   const sent=[],box={dataset:{shareSection:'d'},innerHTML:''};
   const context=vm.createContext({Date,esc:x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),date:()=>'일시',org:'org',busy:false,roles:{staff:'일반 직원',manager:'결재 관리자'},say(){},
+    memberLabel:id=>context.data.members.find(m=>m.user_id===id)?.name+' · 일반 직원',
     name:id=>context.data.members.find(m=>m.user_id===id)?.name||'직원',lookupDoc:()=>context.d,main:{querySelector:()=>box},
     api:async b=>{sent.push({...b});return b.action==='doc_share_list'?{shares:[{user_id:'x',kind:'view',added_by:'me',created_at:time,read_at:null}]}:{ok:true,added:1}},
     data:{role:'staff',user:{id:'me'},documentCounts:{shared_unread:2},members:[{user_id:'me',name:'나',role:'staff'},{user_id:'x',name:'<b>직원</b>',role:'staff'},{user_id:'y',name:'동료',role:'staff'},{user_id:'z',name:'퇴직자',role:'retired'}]}});
