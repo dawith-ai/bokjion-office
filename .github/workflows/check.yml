@@ -1,0 +1,57 @@
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: node --test "tests/*.test.mjs"
+      - run: node scripts/build-demo.mjs
+  install-windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      # 실제 사용자와 같은 Windows PowerShell 5.1로 실행한다.
+      - name: Install, sign up, update, restart
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Install { powershell -NoProfile -ExecutionPolicy Bypass -File selfhost\install-windows.ps1 -NoBrowser; if ($LASTEXITCODE) { throw 'install failed' } }
+          Install
+          node tests/install-check.mjs setup C:\bokjion\data
+          if ($LASTEXITCODE) { throw 'setup failed' }
+          Install
+          Stop-ScheduledTask bokjion; Start-Sleep 2; Start-ScheduledTask bokjion; Start-Sleep 4
+          node tests/install-check.mjs verify C:\bokjion\data
+          if ($LASTEXITCODE) { throw 'verify failed' }
+          icacls C:\bokjion\data
+  install-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: |
+          sudo cp "$(readlink -f "$(command -v node)")" /usr/local/bin/node
+          sudo sh install-linux.sh
+          sudo /usr/local/bin/node tests/install-check.mjs setup /opt/bokjion/data
+          sudo sh install-linux.sh
+          sudo systemctl restart bokjion && sleep 3
+          sudo /usr/local/bin/node tests/install-check.mjs verify /opt/bokjion/data
+      - run: docker compose build
