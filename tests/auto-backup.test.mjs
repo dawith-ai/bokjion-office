@@ -11,7 +11,8 @@ import { openDatabase } from '../selfhost/database.mjs';
 import { verifyRecoveryFile } from '../selfhost/recovery.mjs';
 import { startServer } from '../selfhost/server.mjs';
 
-const temporary = t => { const root = mkdtempSync(join(tmpdir(), 'bokjion-auto-')); t.after(() => rmSync(root, { recursive: true, force: true })); return root; };
+// Windows는 열린 파일이 있는 폴더를 지우지 못하므로 서버를 먼저 끈다.
+const temporary = (t, close = () => {}) => { const root = mkdtempSync(join(tmpdir(), 'bokjion-auto-')); t.after(async () => { await close(); rmSync(root, { recursive: true, force: true }); }); return root; };
 const koreaDay = () => new Date(Date.now() + 32400000).toISOString().slice(0, 10);
 
 test('a daily backup waits for data, runs once a day and keeps fourteen plus manual files', async t => {
@@ -58,9 +59,10 @@ test('an older database is saved before its structure changes', async t => {
 });
 
 test('the setup code file exists only until the first account, and backup status is for the manager', async t => {
-  const root = temporary(t), path = join(root, 'data', 'office.sqlite'), code = join(root, 'data', 'setup-code.txt');
-  const { server, url, setupCode } = await startServer({ path, port: 0, backups: true });
-  t.after(() => new Promise(done => server.close(done)));
+  let server;
+  const root = temporary(t, () => new Promise(done => server.close(done))), path = join(root, 'data', 'office.sqlite'), code = join(root, 'data', 'setup-code.txt');
+  const started = await startServer({ path, port: 0, backups: true }), { url, setupCode } = started;
+  server = started.server;
   assert.equal(readFileSync(code, 'utf8').replace(/\W/g, ''), setupCode);
   const post = (route, body) => fetch(url + route, { method: 'POST', redirect: 'manual', headers: { origin: url }, body: new URLSearchParams(body) });
   const secret = 'test only secret phrase';
