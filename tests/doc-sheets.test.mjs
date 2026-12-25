@@ -105,6 +105,10 @@ test('work documents are read from the stored lines and fall back when they do n
   }
 });
 
+test('a leave over several days lists the working days it covers', () => {
+  has(sheet(doc('휴가 신청', '연차 신청 (한국 시간)\n2027-02-26T09:00 ~ 2027-03-02T18:00\n휴게 120분 / 2027년 연차 960분\n쉬는 근무일 2일: 2월 26일, 3월 2일\n여행')), '쉬는 근무일', '2일 (2월 26일, 3월 2일)', '16시간', '여행');
+});
+
 test('amounts in Korean', () => {
   for (const [n, text] of [[1, '일원정'], [10, '일십원정'], [20300, '이만삼백원정'], [100000000, '일억원정'], [1000010000, '일십억일만원정'], [0, ''], [1.5, '']]) assert.equal(run(`koreanAmount(${n})`), text);
 });

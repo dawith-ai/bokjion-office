@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { MAX_ATTACHMENT_BYTES } from '../lib/document-attachments.mjs';
 import { processOffice } from '../lib/office.mjs';
 import {
@@ -35,7 +36,19 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch =>
 const statusError = (status, message) => Object.assign(new Error(message), { status });
 
 function send(res, status, body = '', headers = {}) {
-  res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', ...headers });
+  headers = { 'Content-Type': 'text/plain; charset=utf-8', ...headers };
+  // 몇 해 쓴 기관은 첫 화면 자료가 수백 KB라 휴대전화에서 느리다. 글자 자료만 줄여 보낸다.
+  const type = headers['Content-Type'] = headers['content-type'] ?? headers['Content-Type'];
+  delete headers['content-type'];
+  if (body.length > 1400 && /^text\/|json|javascript|svg/.test(type)) {
+    headers.Vary = 'Accept-Encoding';
+    if (/\bgzip\b(?!\s*;\s*q=0(?:\.0*)?\s*(?:,|$))/.test(res.req.headers['accept-encoding'] ?? '')) {
+      body = gzipSync(body, { level: 5 });
+      headers['Content-Encoding'] = 'gzip';
+      if (headers['Content-Length']) headers['Content-Length'] = body.length;
+    }
+  }
+  res.writeHead(status, headers);
   res.end(body);
 }
 

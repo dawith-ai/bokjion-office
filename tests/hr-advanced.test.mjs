@@ -122,7 +122,10 @@ try{
   for(let i=0;i<1001;i++){const day=new Date(Date.UTC(2025,0,i+1)).toISOString().slice(0,10);insert.run(day)}
   sql.exec('COMMIT');
 }catch(e){sql.exec('ROLLBACK');throw e}
-assert.equal((await call('worker',null)).modules.attendance.some(x=>x.work_date.startsWith('2024-03')),false);
+assert.equal((await call('worker',null)).modules.attendance.some(x=>x.work_date.startsWith('2024-03')&&x.check_out),false);
+assert.equal((await call('worker',{action:'attendance_month',month:'2024-03'})).rows.length,4);
+assert.equal((await call('other',{action:'attendance_month',month:'2024-03'})).rows.length,0);
+await call('worker',{action:'attendance_month',month:'2024-13'},400);
 row=(await march()).rows[0];
 assert.equal(row.recorded_days,4);assert.equal(row.complete_days,2);assert.equal(row.open_days,1);
 assert.equal(row.invalid_days,1);assert.equal(row.elapsed_minutes,621);

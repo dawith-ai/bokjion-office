@@ -113,6 +113,13 @@
       "when": 1798300000000,
       "tag": "0015_ledgers_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1798400000000,
+      "tag": "0016_leave_days",
+      "breakpoints": true
     }
   ]
 }

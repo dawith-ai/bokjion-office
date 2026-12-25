@@ -24,7 +24,7 @@ const pName=id=>data.modules.projects.find(x=>x.id===id)?.name||'사업';
 const bName=id=>{let x=data.modules.budgets.find(x=>x.id===id);return x?pName(x.project_id)+' / '+x.account+' / '+x.fund:'예산 항목'};
 const btn=(t,k,v,cl='')=>'<button class="'+cl+'" data-'+k+'="'+esc(v)+'">'+t+'</button>';
 const docLink=(id,title)=>data.documents.some(d=>d.id===id)?'<button class="doc-link" data-doc="'+esc(id)+'" aria-label="결재 문서 열기: '+esc(title)+'">'+esc(title)+'</button>':esc(title);
-function relatedModule(doc){const exp=data.modules?.expenses?.find(x=>x.doc_id===doc.id),hr=data.modules?.hr?.find(x=>x.doc_id===doc.id);const resolution=data.modules?.accounting?.find(x=>x.doc_id===doc.id),review=data.modules?.metricReviews?.find(x=>x.doc_id===doc.id),correction=data.modules?.hrAdvanced?.corrections?.find(x=>x.doc_id===doc.id);const accountingOn=orgModuleOn('accounting'),hrOn=orgModuleOn('hr');if(resolution)return '<p class="row muted">연결 업무: 수입·지출 결의 '+btn('회계 열기','tab','accounting')+'</p>';if(review)return '<p class="row muted">연결 업무: 성과 검토 버전 '+esc(review.version)+' '+btn('성과관리 열기','tab','performance')+'</p>';if(correction)return '<p class="row muted">연결 업무: 출퇴근 정정 '+esc(correction.work_date)+' '+btn('근태 열기','tab','hr')+'</p>';return exp?'<p class="row muted">연결 업무: '+esc(bName(exp.line_id))+' · '+fmt(exp.amount)+'원 '+(accountingOn&&readyExpenseRequests().some(r=>r.id===exp.id)&&['admin','finance'].includes(data.role)?btn('지출 결의 작성','flow-expense',exp.id):btn('예산·지출 열기','tab','budget'))+'</p>':hr?'<p class="row muted">연결 업무: '+esc(hr.work_date)+' · '+duration(hr.minutes)+' '+(hrOn&&eligibleResultRequests().some(r=>r.id===hr.id)?btn('결과보고 작성','flow-hr',hr.id):btn('근태 내역 열기','tab','hr'))+'</p>':''}
+function relatedModule(doc){const exp=data.modules?.expenses?.find(x=>x.doc_id===doc.id),days=(data.modules?.hr||[]).filter(x=>x.doc_id===doc.id),hr=days[0]&&{...days.at(-1),minutes:sum(days.map(x=>x.minutes))};const resolution=data.modules?.accounting?.find(x=>x.doc_id===doc.id),review=data.modules?.metricReviews?.find(x=>x.doc_id===doc.id),correction=data.modules?.hrAdvanced?.corrections?.find(x=>x.doc_id===doc.id);const accountingOn=orgModuleOn('accounting'),hrOn=orgModuleOn('hr');if(resolution)return '<p class="row muted">연결 업무: 수입·지출 결의 '+btn('회계 열기','tab','accounting')+'</p>';if(review)return '<p class="row muted">연결 업무: 성과 검토 버전 '+esc(review.version)+' '+btn('성과관리 열기','tab','performance')+'</p>';if(correction)return '<p class="row muted">연결 업무: 출퇴근 정정 '+esc(correction.work_date)+' '+btn('근태 열기','tab','hr')+'</p>';return exp?'<p class="row muted">연결 업무: '+esc(bName(exp.line_id))+' · '+fmt(exp.amount)+'원 '+(accountingOn&&readyExpenseRequests().some(r=>r.id===exp.id)&&['admin','finance'].includes(data.role)?btn('지출 결의 작성','flow-expense',exp.id):btn('예산·지출 열기','tab','budget'))+'</p>':hr?'<p class="row muted">연결 업무: '+esc(hr.work_date)+(days.length>1?'부터 근무일 '+days.length+'일':'')+' · '+duration(hr.minutes)+' '+(hrOn&&eligibleResultRequests().some(r=>r.id===hr.id)?btn('결과보고 작성','flow-hr',hr.id):btn('근태 내역 열기','tab','hr'))+'</p>':''}
 const tag=s=>'<span class="status '+esc(s)+'">'+esc(statuses[s]||s)+'</span>';
 const yearProjectFilters=()=>'<div class="filterbar"><label>회계연도<select data-filter="year">'+[...new Set([new Date().getFullYear()-1,new Date().getFullYear(),new Date().getFullYear()+1,fiscalYear,...data.modules.projects.map(x=>x.year)])].sort((a,b)=>b-a).map(y=>'<option '+(y===fiscalYear?'selected':'')+'>'+y+'</option>').join('')+'</select></label><label>사업<select data-filter="project"><option value="">전체 사업</option>'+data.modules.projects.filter(p=>p.year===fiscalYear).map(p=>'<option value="'+esc(p.id)+'" '+(p.id===projectFilter?'selected':'')+'>'+esc(p.code+' '+p.name)+'</option>').join('')+'</select></label><button data-export="'+tab+'">CSV 내보내기</button></div>';
 function scopeERP(){let p=data.modules.projects.filter(x=>x.year===fiscalYear&&(!projectFilter||x.id===projectFilter));let ids=new Set(p.map(x=>x.id));let b=data.modules.budgets.filter(x=>ids.has(x.project_id)),bid=new Set(b.map(x=>x.id));return {p,b,m:data.modules.metrics.filter(x=>ids.has(x.project_id)),e:data.modules.expenses.filter(x=>bid.has(x.line_id))}}
@@ -56,20 +56,63 @@ function renderModule(box){
   return;
  }
  if(tab==='hr'){
-  const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10),my=d.hr.filter(x=>x.user_id===data.user.id),att=d.attendance.filter(x=>x.user_id===data.user.id),open=att.find(x=>!x.check_out),todayRec=att.find(x=>x.work_date===today);
+  const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10),my=d.hr.filter(x=>x.user_id===data.user.id),todayRec=clockState().rec;
   const monthRows=d.hr.filter(x=>x.work_date.startsWith(hrMonth)),approved=monthRows.filter(x=>x.type==='report'&&x.status==='approved'&&x.user_id===data.user.id),unreported=my.filter(x=>x.type==='overtime'&&x.status==='approved'&&!my.some(r=>r.parent_id===x.id&&['pending','approved'].includes(r.status)));
   const on=orgModuleOn('hr'),times=hrTimes(hrType);
   if(!on&&unreported.length)hrType='report';
   const typeName={overtime:'초과근무 신청',report:'초과근무 결과보고',leave:'휴가 신청'};
-  box.innerHTML='<div class="panel"><div class="row"><div><h2>나의 근태</h2><p class="muted">'+today+' (한국 시간)</p></div><div class="actions">'+(open?btn('퇴근 기록','clock','attendance_out','primary'):todayRec?'<span class="status">오늘 근무 기록 완료</span>':on?btn('출근 기록','clock','attendance_in','primary'):'')+'</div></div><div class="flat-stats"><div>출근<strong>'+(todayRec?esc(date(todayRec.check_in)):'미기록')+'</strong></div><div>퇴근<strong>'+(todayRec?.check_out?esc(date(todayRec.check_out)):'미기록')+'</strong></div><div>승인된 초과근무 결과 ('+esc(hrMonth)+')<strong>'+duration(sum(approved.map(x=>x.minutes)))+'</strong></div><div>결과보고 대기<strong>'+unreported.length+'건</strong></div></div></div>'+weekPanel()+rosterSection()+
+  box.innerHTML='<div class="panel"><div class="row"><div><h2>나의 근태</h2><p class="muted">'+today+' (한국 시간)</p></div><div class="actions">'+(clockButtons()||(todayRec?'<span class="status">오늘 근무 기록 완료</span>':''))+'</div></div><div class="flat-stats"><div>출근<strong>'+(todayRec?esc(date(todayRec.check_in)):'미기록')+'</strong></div><div>퇴근<strong>'+(todayRec?.check_out?esc(date(todayRec.check_out)):'미기록')+'</strong></div><div>승인된 초과근무 결과 ('+esc(hrMonth)+')<strong>'+duration(sum(approved.map(x=>x.minutes)))+'</strong></div><div>결과보고 대기<strong>'+unreported.length+'건</strong></div></div></div>'+weekPanel()+rosterSection()+
   '<div class="panel"><h2>근태 신청</h2>'+(!on&&!unreported.length?moduleOffNote:(!on?moduleOffNote:'<div class="subtabs">'+Object.entries(typeName).map(([k,v])=>'<button data-hrtype="'+k+'" aria-pressed="'+(hrType===k)+'">'+v+'</button>').join('')+'</div>')+
-  (hrType==='report'&&!unreported.length?'<p class="empty">결과보고할 승인된 초과근무 신청이 없습니다.</p>':form('hr_submit','<input type="hidden" name="type" value="'+hrType+'">'+(hrType==='report'?choice('승인된 초과근무 신청','parentId',unreported.map(x=>[x.id,x.work_date+' · '+duration(x.minutes)])):'')+(hrType==='leave'?'<div class="actions" role="group" aria-label="휴가 시간">'+[['full','종일'],['am','오전 반차'],['pm','오후 반차']].map(([k,v])=>'<button type="button" data-leave-part="'+k+'">'+v+'</button>').join('')+'</div>':'')+'<div class="form-grid">'+field('근무/휴가일','workDate','type="date" value="'+today+'"')+field('시작 시각','start','type="time" value="'+times.start+'"')+field('종료 시각 (다음 날이면 더 이른 시각)','end','type="time" value="'+times.end+'"')+field('휴게시간 (분)','breakMinutes','type="number" min="0" max="1439" list="break-options" value="'+times.breakMinutes+'"')+'<datalist id="break-options"><option value="0">없음</option><option value="30">30분</option><option value="60">1시간</option></datalist>'+'</div>'+area(hrType==='report'?'실제 수행 내용':'신청 사유','reason')+approverFields(),'결재 상신')))+'</div>'+
+  (hrType==='report'&&!unreported.length?'<p class="empty">결과보고할 승인된 초과근무 신청이 없습니다.</p>':form('hr_submit','<input type="hidden" name="type" value="'+hrType+'">'+(hrType==='report'?choice('승인된 초과근무 신청','parentId',unreported.map(x=>[x.id,x.work_date+' · '+duration(x.minutes)])):'')+(hrType==='leave'?'<div class="actions" role="group" aria-label="휴가 시간">'+[['full','종일'],['am','오전 반차'],['pm','오후 반차']].map(([k,v])=>'<button type="button" data-leave-part="'+k+'">'+v+'</button>').join('')+'</div>':'')+'<div class="form-grid">'+field(hrType==='leave'?'휴가일 (여러 날이면 첫날)':'근무일','workDate','type="date" value="'+today+'"')+(hrType==='leave'?'<label>끝나는 날 (하루면 비움)<input name="endDate" type="date"></label>':'')+field('시작 시각','start','type="time" value="'+times.start+'"')+field('종료 시각 (다음 날이면 더 이른 시각)','end','type="time" value="'+times.end+'"')+field('휴게시간 (분)','breakMinutes','type="number" min="0" max="1439" list="break-options" value="'+times.breakMinutes+'"')+'<datalist id="break-options"><option value="0">없음</option><option value="30">30분</option><option value="60">1시간</option></datalist>'+'</div>'+(hrType==='leave'?'<p class="muted" data-leave-days aria-live="polite"></p>':'')+area(hrType==='report'?'실제 수행 내용':'신청 사유','reason')+approverFields(),'결재 상신')))+'</div>'+
   '<div class="panel"><div class="row"><h2>'+(data.role==='admin'?'기관':'내가 참여한')+' 근태 신청 현황</h2><button data-export="hr">CSV 내보내기</button></div><label>조회 월<input type="month" data-filter="hrmonth" value="'+esc(hrMonth)+'"></label>'+table(['근무일','직원','구분','시간','결재','관련 신청'],monthRows.map(x=>[esc(x.work_date),esc(name(x.user_id)),docLink(x.doc_id,typeName[x.type]),duration(x.minutes),tag(x.status),x.parent_id?esc(d.hr.find(r=>r.id===x.parent_id)?.work_date||''):'—']))+'<p class="muted">승인된 결과보고의 실제 시간만 초과근무 합계에 포함됩니다. 급여 및 법정수당 산정은 하지 않습니다. 휴가는 기관이 직접 설정한 배정 시간의 범위에서 신청하고, 승인된 시간만 차감합니다.</p></div>'+
-  '<div class="panel"><h2>출퇴근 기록</h2>'+table(['일자','직원','출근','퇴근','체류 시간'],d.attendance.filter(x=>x.work_date.startsWith(hrMonth)).map(x=>[esc(x.work_date),esc(name(x.user_id)),esc(date(x.check_in)),x.check_out?esc(date(x.check_out)):'미퇴근',x.check_out?duration(Math.max(0,Math.floor((new Date(x.check_out)-new Date(x.check_in))/60000))):'—']))+'<p class="muted">체류 시간은 출퇴근 간격이며 휴게시간을 공제한 근로시간이 아닙니다.</p></div>';
+  '<div class="panel"><h2>출퇴근 기록</h2><div data-attendance>'+(attendanceShort()?'<p class="muted" role="status">'+esc(hrMonth)+' 기록을 불러오는 중입니다.</p>':attendanceTable(d.attendance.filter(x=>x.work_date.startsWith(hrMonth))))+'</div><p class="muted">체류 시간은 출퇴근 간격이며 휴게시간을 공제한 근로시간이 아닙니다.</p></div>';
+  if(attendanceShort())void attendanceLoad();
  }
+}
+const attendanceTable=rows=>table(['일자','직원','출근','퇴근','체류 시간'],rows.map(x=>[esc(x.work_date),esc(name(x.user_id)),esc(date(x.check_in)),x.check_out?esc(date(x.check_out)):'미퇴근',x.check_out?duration(Math.max(0,Math.floor((new Date(x.check_out)-new Date(x.check_in))/60000))):'—']));
+// 서버는 지난달부터의 기록만 함께 보낸다. 더 오래된 달을 고르면 그 달을 따로 읽는다.
+const attendanceShort=()=>hrMonth<dayAdd(koreaToday().slice(0,7)+'-01',-1).slice(0,7);
+async function attendanceLoad(){
+ const month=hrMonth,forOrg=org,box=main.querySelector('[data-attendance]');if(!box)return;
+ try{const r=await api({action:'attendance_month',month});if(box.isConnected&&org===forOrg)box.innerHTML=attendanceTable(r.rows)}
+ catch(e){if(box.isConnected)box.innerHTML='<p class="notice">'+esc(e.message)+'</p>'}
+}
+// rec: 오늘 기록, open: 퇴근을 기다리는 기록, stale: 어제 출근해 16시간이 지나 잊었을 수 있는지, missed: 퇴근을 잊은 지난 기록
+// 밤샘 근무는 다음 날 끝나므로 어제 기록까지만 퇴근을 묻는다. 그보다 오래됐거나 정정을 올린 기록은 잊은 것으로 본다.
+function clockState(){
+ const today=koreaToday(),att=(data.modules.attendance||[]).filter(x=>x.user_id===data.user.id),rec=att.find(x=>x.work_date===today);
+ const fixing=x=>(data.modules.hrAdvanced?.corrections||[]).some(c=>c.user_id===x.user_id&&c.work_date===x.work_date&&(c.status==='pending'||c.status==='approved'&&!c.applied_at));
+ const open=rec?rec.check_out?null:rec:att.find(x=>!x.check_out&&x.work_date>=dayAdd(today,-1)&&!fixing(x))||null,missed=att.filter(x=>!x.check_out&&x!==rec&&x!==open);
+ const hours=open?(Date.now()-Date.parse(open.check_in))/36e5:0;
+ return {rec,open,stale:!!open&&open!==rec&&hours>=16,late:hours>=(orgSettingsNow().shiftWorkers?.includes(data.user.id)?26:16),missed,unfixed:missed.filter(x=>!fixing(x))};
+}
+function clockButtons(){
+ const {rec,open,stale,late,missed}=clockState(),on=orgModuleOn('hr'),start=(label,cl='primary')=>on?'<button type="button" class="'+cl+'" data-clock="attendance_in"'+(stale||missed.length?' data-leave-open':'')+'>'+label+'</button>':'';
+ if(stale)return start('오늘 출근하기',late?'primary':'')+btn(dayLabel(open.work_date)+' 근무 퇴근하기','clock','attendance_out',late?'':'primary');
+ return open?btn('퇴근하기','clock','attendance_out','primary'):rec?'':start('출근하기');
+}
+function clockTodos(){
+ const out=orgModuleOn('hr')?clockState().unfixed.map(x=>['퇴근 누락',dayLabel(x.work_date)+' 퇴근 시각이 비어 있습니다','실제로 퇴근한 시각을 적어 정정을 신청해 주세요',btn('정정 신청','fix-out',x.work_date)]):[];
+ if(data.role==='admin')for(const c of (data.modules.hrAdvanced?.corrections||[]).filter(c=>c.status==='approved'&&!c.applied_at))out.push(['근태 정정',name(c.user_id)+'님의 '+dayLabel(c.work_date)+' 정정','결재가 끝났습니다. 반영해야 출퇴근 기록이 바뀝니다',btn('반영','hrapply',c.doc_id)]);
+ return out;
+}
+function fixClockOut(day){
+ const x=data.modules.attendance.find(a=>a.user_id===data.user.id&&a.work_date===day);if(!x)return;
+ hrMonth=day.slice(0,7);show('hr');const f=main.querySelector('form[data-action="hr_correction"]');if(!f)return;
+ f.elements.workDate.value=day;f.elements.start.value=new Date(Date.parse(x.check_in)+324e5).toISOString().slice(11,16);f.elements.end.value=workDefaults().end;
+ const box=f.closest('details');if(box)box.open=true;f.scrollIntoView?.({block:'start'});f.elements.end.focus({preventScroll:true});
+}
+let leaveSpanTurn=0;
+async function leaveSpan(f){
+ const e=f.elements,note=f.querySelector('[data-leave-days]'),many=!!e.endDate.value&&e.endDate.value!==e.workDate.value,turn=++leaveSpanTurn;
+ for(const k of ['start','end','breakMinutes']){e[k].disabled=many;e[k].closest('label').hidden=many}
+ e.endDate.min=e.workDate.value;note.textContent='';if(!many||!e.workDate.value)return;
+ try{const r=await api({action:'leave_days',workDate:e.workDate.value,endDate:e.endDate.value});if(turn===leaveSpanTurn)note.textContent='쉬는 날을 빼고 근무일 '+r.days.length+'일, '+duration(r.minutes)+'을 씁니다: '+r.days.map(dayLabel).join(', ')}
+ catch(x){if(turn===leaveSpanTurn)note.textContent=x.message}
 }
 function moduleSubmit(b,f){
  if(['expense_submit','hr_submit'].includes(b.action)){b.approvers=approversOf(b)}
+ if(b.action==='hr_submit'&&(!b.endDate||b.endDate===b.workDate))delete b.endDate;
  if(b.action==='budget_change'){b.version=data.modules.budgets.find(x=>x.id===b.lineId)?.version}
  if(['metric_create','metric_save'].includes(b.action)){b.plan=Array.from({length:12},(_,i)=>b['p'+i]);if(b.action==='metric_save')b.actual=Array.from({length:12},(_,i)=>b['a'+i])}
  return b;
@@ -89,6 +132,7 @@ document.addEventListener('change',e=>{
  const f=e.target.dataset.filter;if(f){if(f==='year'){fiscalYear=+e.target.value;projectFilter=''}else if(f==='project')projectFilter=e.target.value;else if(f==='hrmonth')hrMonth=e.target.value;render()}
  if(e.target.name==='parentId'){const p=data.modules.hr.find(x=>x.id===e.target.value);if(p){const f=e.target.form;f.workDate.value=p.work_date;f.start.value=p.start.slice(-5);f.end.value=p.end.slice(-5);f.breakMinutes.value=p.break_minutes}}
  if(['start','end'].includes(e.target.name)&&e.target.form?.dataset.action==='hr_submit')suggestBreak(e.target.form);
+ if(['workDate','endDate'].includes(e.target.name)&&e.target.form?.elements.endDate&&e.target.form.dataset.action==='hr_submit')void leaveSpan(e.target.form);
  if(e.target.name==='breakMinutes')e.target.dataset.edited='1';
 });
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;const d=b.dataset;if(d.export)csvDownload(d.export);if(d.hrtype){hrType=d.hrtype;render()}if(d.leavePart)fillLeave(b.form,d.leavePart);if(d.clock)action({action:d.clock});});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;const d=b.dataset;if(d.export)csvDownload(d.export);if(d.hrtype){hrType=d.hrtype;render()}if(d.leavePart){if(b.form.elements.endDate){b.form.elements.endDate.value='';void leaveSpan(b.form)}fillLeave(b.form,d.leavePart)}if(d.clock)action({action:d.clock,...('leaveOpen'in d?{leaveOpen:true}:{})});if(d.fixOut)fixClockOut(d.fixOut);});
