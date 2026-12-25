@@ -27,7 +27,7 @@ function renderAccounting(box){
   const filters=yearProjectFilters();
   const resolve=!orgModuleOn('accounting')&&!ready.length?moduleOffNote:ready.length?form('expense_resolve',
     choice('승인된 미지급 품의','expenseId',ready.map(x=>[x.id,x.expense_date+' · '+x.title+' · '+bName(x.line_id)+' · '+money(x.amount)]))+
-    field('지급처','party','maxlength="100"')+approverFields(),'지출 결의 상신'):
+    field('지급처','party','maxlength="100"')+approverFields(),'지출 결의 결재 요청'):
     '<p class="muted">지출 결의를 작성할 미지급 승인 품의가 없습니다.</p>'+btn('지출 품의 작성 화면','tab','budget');
   const receive=!orgModuleOn('accounting')?moduleOffNote:p.length?form('income_resolve',
     '<div class="form-grid">'+choice('사업','projectId',p.map(x=>[x.id,x.code+' · '+x.name]))+
@@ -35,7 +35,7 @@ function renderAccounting(box){
     field('납입처','party','maxlength="100"')+field('수납 예정일','plannedDate',dates)+
     field('수입 과목','account','maxlength="100" placeholder="후원금 수입"')+field('재원','fund','maxlength="80"')+
     field('금액 (원)','amount','type="number" min="1" max="1000000000000"')+field('제목','title','maxlength="150"')+
-    '</div>'+area('수입 내용','reason')+approverFields(),'수입 결의 상신'):
+    '</div>'+area('수입 내용','reason')+approverFields(),'수입 결의 결재 요청'):
     '<p class="muted">선택한 연도에 사업을 먼저 등록해 주세요.</p>'+btn('사업 등록 화면','tab','erp');
   function settle(x) {
     const label=x.expense_id?'지급':'수납';
@@ -56,7 +56,7 @@ function renderAccounting(box){
     return proposal?docLink(proposal.doc_id,'원품의 · '+proposal.title):'—';
   }
   box.innerHTML='<section class="panel"><h2>수입·지출 결의</h2>'+filters+
-    '<p class="muted">지출 품의 승인 후 별도로 결의서를 상신하세요. 결의 승인 후 실제 지급·수납을 확인하면 보통예금 계정으로 분개합니다. 송금이나 계좌 조회는 수행하지 않습니다.</p></section>'+
+    '<p class="muted">지출 품의 승인 후 별도로 결의서를 올리세요. 결의 승인 후 실제 지급·수납을 확인하면 보통예금 계정으로 분개합니다. 송금이나 계좌 조회는 수행하지 않습니다.</p></section>'+
     boxDetails('지출 결의 작성 · '+ready.length+'건 가능',resolve)+boxDetails('수입 결의 작성',receive)+
     '<section class="panel"><h2>결의서 처리 현황</h2>'+
     table(['예정일','구분','결의서','품의 / 증빙','사업 · 거래처','과목 · 재원','금액','상태','처리'],rows.map(x=>[

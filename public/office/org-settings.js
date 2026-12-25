@@ -4,7 +4,7 @@ const orgSettingsDefaults=()=>({v:1,facilityType:'',color:'',
  docNumber:{prefix:'',style:'plain',digits:6},hiddenKinds:[],
  workHours:{start:'09:00',end:'18:00',breakMinutes:60},
  approval:{headUserId:'',selfFinal:false,defaultChain:[]},finalApprovers:[],shiftWorkers:[],
- shifts:[],memberHours:[],holidays:[],workLimit:{on:true,hours:52,warnHours:4},leaveRule:{basis:'fiscal',extraDays:0},calendar:{shareLeave:false},
+ shifts:[],memberHours:[],holidays:[],workLimit:{on:true,hours:52,warnHours:4},leaveRule:{basis:'fiscal',extraDays:0},calendar:{shareLeave:false},assist:{prompt:false},
  letterhead:{sender:'',zip:'',address:'',phone:'',fax:'',email:'',homepage:''}});
 const orgSettingsNow=()=>data?.orgSettings?.settings||orgSettingsDefaults();
 const orgModuleOn=key=>orgSettingsNow().modules[key]!==false;
@@ -90,7 +90,9 @@ function orgDisplayTab(s){
 const orgColorName=color=>'고른 색: '+(color?orgColors.find(([hex])=>hex===color)?.[1]||'직접 고른 색':'기본 색');
 
 const orgModulesTab=s=>orgPanel('쓰는 메뉴','안 쓰는 메뉴는 끄세요. 자료는 지워지지 않고, 다시 켜면 그대로 나옵니다.','modules',
- '<fieldset><legend>쓸 메뉴 고르기</legend>'+orgModuleRows.map(([key,label,hint])=>orgCheck(key,label,s.modules[key],hint)).join('')+'</fieldset><p>'+orgBudgetName+'과 사업 실적을 모두 끄면 사업 현황도 사라집니다.</p><p class="notice">진행 중인 문서는 결재함과 홈에서 끝까지 처리할 수 있습니다.</p>','메뉴 저장');
+ '<fieldset><legend>쓸 메뉴 고르기</legend>'+orgModuleRows.map(([key,label,hint])=>orgCheck(key,label,s.modules[key],hint)).join('')+'</fieldset><p>'+orgBudgetName+'과 사업 실적을 모두 끄면 사업 현황도 사라집니다.</p><p class="notice">진행 중인 문서는 결재함과 홈에서 끝까지 처리할 수 있습니다.</p>','메뉴 저장')+
+ orgPanel('AI 부탁 글','직원이 쓰는 Claude나 ChatGPT에 붙여넣을 글을 문서 쓰기 화면에서 만들어 줍니다. 복지온이 AI에 접속하거나 자료를 보내지는 않습니다.','assist',
+  orgCheck('prompt','문서 쓰기에 AI에게 초안 부탁하기를 보여 줍니다',s.assist?.prompt,'켜기 전에 직원에게 이용자 정보를 AI에 넣지 않도록 알려 주세요. 개인 요금제는 설정에 따라 대화가 AI 학습에 쓰일 수 있습니다.'),'AI 부탁 글 저장');
 
 function orgPositionRow({name,was},i,all){
  const n=i+1;
@@ -197,6 +199,7 @@ function orgSectionValue(b){
  if(b.section==='positions')return orgPositionRows(b).map(({name,was})=>{const next=name.trim();return was&&was!==next?{name:next,was}:{name:next}});
  if(b.section==='docNumber')return orgNoConfig(b);
  if(b.section==='letterhead')return Object.fromEntries(Object.keys(orgSettingsDefaults().letterhead).map(k=>[k,String(b[k]||'').trim()]));
+ if(b.section==='assist')return {prompt:!!b.prompt};
  if(b.section==='kinds')return kinds.filter(k=>b['hide:'+k]);
  if(b.section==='finalApprovers')return orgApprovers().map(m=>m.user_id).filter(id=>b['final:'+id]);
  if(b.section==='shiftWorkers')return data.members.map(m=>m.user_id).filter(id=>b['shift:'+id]);
