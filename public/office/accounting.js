@@ -1,7 +1,7 @@
 let accOrg='',accYear,accFrom='',accTo='';
 function accountingSubmit(b,f){
   if (['expense_resolve','income_resolve'].includes(b.action)) {
-    b.approvers=[b.approver1,b.approver2].filter(Boolean);
+    b.approvers=approversOf(b);
   }
   return b;
 }
@@ -25,11 +25,11 @@ function renderAccounting(box){
   const money=n=>n.toLocaleString('ko-KR')+'원';
   const dates='type="date" min="'+fiscalYear+'-01-01" max="'+fiscalYear+'-12-31"';
   const filters=yearProjectFilters();
-  const resolve=ready.length?form('expense_resolve',
+  const resolve=!orgModuleOn('accounting')&&!ready.length?moduleOffNote:ready.length?form('expense_resolve',
     choice('승인된 미지급 품의','expenseId',ready.map(x=>[x.id,x.expense_date+' · '+x.title+' · '+bName(x.line_id)+' · '+money(x.amount)]))+
     field('지급처','party','maxlength="100"')+approverFields(),'지출 결의 상신'):
     '<p class="muted">지출 결의를 작성할 미지급 승인 품의가 없습니다.</p>'+btn('지출 품의 작성 화면','tab','budget');
-  const receive=p.length?form('income_resolve',
+  const receive=!orgModuleOn('accounting')?moduleOffNote:p.length?form('income_resolve',
     '<div class="form-grid">'+choice('사업','projectId',p.map(x=>[x.id,x.code+' · '+x.name]))+
     field('수입 증빙 번호 (기관 내 고유)','receiptRef','maxlength="80"')+
     field('납입처','party','maxlength="100"')+field('수납 예정일','plannedDate',dates)+
@@ -96,7 +96,7 @@ function renderAccounting(box){
 
 function accDownload(entries){
   const rows=[['거래일','등록번호','결의서 내부 ID','제목','사업','재원','거래처','차변','차변액','대변','대변액','기록자'],
-    ...entries.map(x=>[x.entry_date,x.registration_number||'',x.doc_id,x.title,pName(x.project_id),x.fund,x.party,x.debit,x.amount,x.credit,x.amount,name(x.actor_id)])];
+    ...entries.map(x=>[x.entry_date,x.registration_number?docNo(x.registration_number).replace(/\u00a0/g,' '):'',x.doc_id,x.title,pName(x.project_id),x.fund,x.party,x.debit,x.amount,x.credit,x.amount,name(x.actor_id)])];
   const quote=v=>'"'+String(v??'').replace(/^(?=[\s\uFEFF]*[=+@-]|[\t\r\n])/,"'").replaceAll('"','""')+'"';
   const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download='분개장_'+fiscalYear+'.csv';a.click();
@@ -107,7 +107,7 @@ const accReportSnapshots=new WeakMap();
 const accReportMoney=v=>BigInt(v||'0').toLocaleString('ko-KR')+'원';
 function accReportUI(){
   return '<section class="panel"><div class="row"><h2>수입·지출 보고서</h2></div>'+
-    '<p class="muted">선택한 회계연도와 사업의 확정된 지급·수납 전체를 조회합니다. 월별 합계, 재원별·과목별 집계, 계정별 차변·대변 및 전체 분개장 CSV를 제공합니다.</p>'+
+    '<p class="muted">선택한 회계연도와 사업의 확정된 지급⁠·⁠수납 전체를 조회합니다. 월별 합계, 재원별⁠·⁠과목별 집계, 계정별 차변⁠·⁠대변 및 전체 분개장 CSV를 제공합니다.</p>'+
     '<div class="filterbar"><label>집계 기간<select data-acc-report-month><option value="0">연도 전체</option>'+
     Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'월</option>').join('')+
     '</select></label><button type="button" data-acc-report-query class="primary">보고서 조회</button></div>'+
@@ -147,7 +147,7 @@ function accRenderReport(target){
     '<div class="row"><h3>기간 분개장</h3><button type="button" data-acc-report-export="ledger">전체 분개장 CSV</button></div>'+
     '<p class="muted">'+(n?(start+1)+'–'+Math.min(start+range,n)+' / ':'')+n+'건</p>'+
     table(['거래일','등록번호','결의서','사업','재원','과목','거래처','차변','대변','금액','기록자'],rows.map(r=>[
-      esc(r.entry_date),esc(r.registration_number||'미부여'),docLink(r.doc_id,r.title),esc(r.project_code+' '+r.project_name),esc(r.fund),esc(r.account),esc(r.party),esc(r.debit),esc(r.credit),money(r.amount),esc(r.actor)]))+
+      esc(r.entry_date),esc(r.registration_number?docNo(r.registration_number):'미부여'),docLink(r.doc_id,r.title),esc(r.project_code+' '+r.project_name),esc(r.fund),esc(r.account),esc(r.party),esc(r.debit),esc(r.credit),money(r.amount),esc(r.actor)]))+
     (n>range?'<div class="actions"><button type="button" data-acc-report-page="-1" '+(!state.page?'disabled':'')+'>이전</button><button type="button" data-acc-report-page="1" '+(start+range>=n?'disabled':'')+'>다음</button></div>':'')+
     '<p class="muted">차액은 선택 기간의 순수입·지출 또는 계정의 변동액입니다. 기초잔액이나 실제 계좌 잔고를 뜻하지 않습니다. 세무 신고·결산 확정용 재무제표는 아닙니다.</p>';
   target.querySelectorAll('[data-acc-report-page]').forEach(b=>b.onclick=()=>{state.page+=Number(b.dataset.accReportPage);accRenderReport(target)});
@@ -168,7 +168,7 @@ function accReportCsv(s,type){
     lines=s.accounts.map(r=>[r.account,money(r.debit),money(r.credit),money(r.netDebit)]);
   }else{
     header=['거래일','등록번호','결의서 내부 ID','제목','사업코드','사업명','재원','과목','거래처','차변','차변액','대변','대변액','기록자'];
-    lines=s.ledger.map(r=>[r.entry_date,r.registration_number,r.doc_id,r.title,r.project_code,r.project_name,r.fund,r.account,r.party,r.debit,money(r.amount),r.credit,money(r.amount),r.actor]);
+    lines=s.ledger.map(r=>[r.entry_date,r.registration_number?docNo(r.registration_number).replace(/\u00a0/g,' '):'',r.doc_id,r.title,r.project_code,r.project_name,r.fund,r.account,r.party,r.debit,money(r.amount),r.credit,money(r.amount),r.actor]);
   }
   const safe=v=>{
     let value=String(v??'');

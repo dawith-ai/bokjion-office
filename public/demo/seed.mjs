@@ -1,3 +1,5 @@
+import { logo, seal } from './sample-images.mjs';
+
 // 체험용 가상 기관. 인물·사업·금액은 모두 지어낸 것이다.
 export const people = [
   { id: 'demo-lead', name: '오세진', job: '팀장', email: 'lead@example.org', role: 'manager' },
@@ -32,6 +34,14 @@ export async function seed({ db, call, origin }) {
   const team = name => adminSettings.departments.find(d => d.name === name).id;
   for (const [p, t] of [[lead, '복지사업팀'], [staff, '복지사업팀'], [staff2, '복지사업팀'], [finance, '운영지원팀']])
     await post(admin, { action: 'admin_member_save', userId: p.id, expectedRole: p.role, role: p.role, departmentId: team(t), expectedDepartmentId: '' });
+
+  await post(admin, { action: 'org_settings_import_apply', presetId: 'center', parts: ['settings', 'templates'], slotMap: {}, version: 0 });
+  await post(admin, { action: 'org_logo_save', logo, version: 1 });
+  await post(admin, { action: 'org_seal_save', seal, version: 2 });
+  await post(admin, { action: 'org_settings_save', section: 'letterhead', version: 3, value: { sender: '햇살종합사회복지관장', zip: '00000',
+    address: '햇살시 햇살구 햇살로 1 (가상 주소)', phone: '02-000-0000', fax: '02-000-0001', email: 'office@example.org', homepage: 'www.example.org' } });
+  for (const [p, title] of [[admin, '관장'], [lead, '팀장'], [staff, '사회복지사'], [staff2, '사회복지사']])
+    await post(admin, { action: 'member_title_save', userId: p.id, title, expectedTitle: '' });
 
   const today = new Date(Date.now() + 32400000), year = today.getUTCFullYear(), month = today.getUTCMonth();
   const day = today.toISOString().slice(0, 10);
@@ -69,13 +79,24 @@ export async function seed({ db, call, origin }) {
   await spend(staff, 'S01사업비 / 급식비후원금', 450000, '동지 팥죽 나눔 재료비', '어르신 120명분 팥죽 재료와 포장 용기입니다.', [lead.id, admin.id]);
 
   const write = (person, kind, title, html, approvers) => post(person, { action: 'create_doc', kind, title, body: 'DWDOC1:' + html, approvers });
+  const facts = values => '<table><tbody>' + Object.entries(values).map(([k, v]) => '<tr><th>' + k + '</th><td>' + v + '</td></tr>').join('') + '</tbody></table>';
   const minutes = await write(staff, '회의록', month + 1 + '월 복지사업팀 회의록',
-    '<h3>1. 일시 및 장소</h3><p>' + day + ' 10:00, 2층 회의실</p><h3>2. 논의 내용</h3><table><tbody><tr><th>안건</th><th>담당</th><th>기한</th></tr><tr><td>경로식당 배식 시간 조정</td><td>문가온</td><td>다음 주 월요일</td></tr><tr><td>공부방 겨울방학 시간표</td><td>서하람</td><td>이번 주 금요일</td></tr></tbody></table><h3>3. 결정 사항</h3><p>배식은 11시 30분에 시작하고, 거동이 불편한 어르신은 먼저 안내한다.</p>', [lead.id]);
+    facts({ '회의 일시': day + 'T10:00', '장소': '2층 회의실', '참석자': '오세진 팀장, 문가온, 서하람', '안건': '겨울방학 운영과 배식 시간' }) + '<h3>1. 논의 내용</h3><table><tbody><tr><th>안건</th><th>담당</th><th>기한</th></tr><tr><td>경로식당 배식 시간 조정</td><td>문가온</td><td>다음 주 월요일</td></tr><tr><td>공부방 겨울방학 시간표</td><td>서하람</td><td>이번 주 금요일</td></tr></tbody></table><h3>2. 결정 사항</h3><p>배식은 11시 30분에 시작하고, 거동이 불편한 어르신은 먼저 안내한다.</p>', [lead.id]);
   await approve(lead, minutes.id);
-  await write(staff2, '업무 협조', '공부방 난방기 점검 요청', '<p>2층 공부방 난방기에서 소음이 납니다. 방학 시작 전에 점검을 부탁드립니다.</p>', [lead.id]);
+  const later = days => new Date(Date.now() + 32400000 + days * 86400000).toISOString().slice(0, 10);
+  const letter = await write(staff, '공문', '겨울방학 자원봉사자 모집 협조 요청',
+    facts({ '수신': '햇살고등학교장 (봉사활동 담당 선생님)', '공개 구분': '공개' }) + '<p>1. 귀 기관의 무궁한 발전을 기원합니다.</p><p>2. 우리 복지관은 겨울방학 동안 공부방 아동의 학습을 도울 청소년 자원봉사자를 모집합니다. 아래 내용을 학생들에게 안내해 주시기 바랍니다.</p><table><tbody><tr><th>활동 기간</th><td>방학 중 4주, 주 2회</td></tr><tr><th>모집 인원</th><td>10명</td></tr><tr><th>활동 내용</th><td>숙제 돕기, 보드게임 진행</td></tr></tbody></table><p>붙임  자원봉사 신청서 1부.  끝.</p>', [lead.id, admin.id]);
+  await approve(lead, letter.id);
+  await approve(admin, letter.id);
+  await write(lead, '사업 계획서', '새해 주민모임 "이웃 식탁" 운영 계획',
+    facts({ '사업 기간': '3월 ~ 11월 (9개월)', '사업 대상': '혼자 사는 주민 24명', '장소': '1층 공유부엌', '예산': '2,160,000원 (후원금)' }) + '<h3>1. 사업 목적</h3><p>혼자 식사하는 주민이 한 달에 두 번 함께 음식을 만들고 나누며 이웃 관계를 만든다.</p><h3>2. 세부 추진 내용</h3><table><tbody><tr><th>내용</th><th>시기</th><th>횟수</th></tr><tr><td>참여자 모집과 사전 모임</td><td>3월</td><td>2회</td></tr><tr><td>이웃 식탁 운영</td><td>4~10월</td><td>14회</td></tr><tr><td>평가 모임</td><td>11월</td><td>1회</td></tr></tbody></table><h3>3. 기대 효과</h3><p>참여자 80% 이상이 새로 알게 된 이웃이 생겼다고 답한다.</p>', [admin.id]);
+  // 연차는 올해 것만 부여했으므로 연말에는 올해 마지막 날로 신청한다.
+  const leaveDay = later(7).startsWith(String(year)) ? later(7) : year + '-12-31';
+  await post(staff, { action: 'hr_submit', type: 'leave', workDate: leaveDay, start: '09:00', end: '18:00', breakMinutes: 60, reason: '가족 행사. 경로식당은 서하람 사회복지사가 맡습니다.', approvers: [lead.id] });
+  await write(staff2, '업무 협조', '공부방 난방기 점검 요청', facts({ '받는 부서': '운영지원팀', '협조 기한': later(3) }) + '<p>2층 공부방 난방기에서 소음이 납니다. 방학 시작 전에 점검을 부탁드립니다.</p>', [lead.id]);
   // 결재가 끝나면 사업 실적에 더해지는 업무일지, 그리고 공람으로 받은 문서
-  const log = await post(staff, { action: 'create_draft', title: '경로식당 업무일지 (' + day + ')', kind: '업무일지',
-    body: 'DWDOC1:<p>오늘 점심 38명이 이용했습니다. 새로 오신 어르신 2명은 등록 상담을 마쳤습니다.</p>', approvers: [lead.id] });
+  const log = await post(staff, { action: 'create_draft', title: '경로식당 업무일지 (' + (month + 1) + '월\u00a0' + today.getUTCDate() + '일)', kind: '업무일지',
+    body: 'DWDOC1:' + facts({ '업무일': day, '근무 시간': '09:00 ~ 18:00', '이용 인원': '38명' }) + '<p>오늘 점심 38명이 이용했습니다. 새로 오신 어르신 2명은 등록 상담을 마쳤습니다.</p>', approvers: [lead.id] });
   await post(staff, { action: 'metric_link_set', docId: log.id, links: [{ metricId: metrics.S01, month: month + 1, value: 38 }] });
   await post(staff, { action: 'submit_draft', id: log.id, version: log.version ?? 1 });
   await post(staff, { action: 'doc_share_add', id: minutes.id, kind: 'view', userIds: [staff2.id, finance.id] });

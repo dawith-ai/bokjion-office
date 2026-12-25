@@ -53,6 +53,7 @@ test("general drafts stay private and enter approval only after a versioned subm
   await call("author", org, { action: "create_draft", kind: "지출 결의" }, 400);
   await call("author", org, { action: "create_doc", title: "제목", body: "본문", kind: "지출 결의", approvers: ["reviewer"] }, 400);
 
+  sqlite.prepare("UPDATE document_drafts SET created_at='2020-01-01T00:00:00.000Z' WHERE id=?").run(id);
   const content = { title: "회의록", body: "DWDOC1:비공개", approvers: ["reviewer"] };
   const { version } = await call("author", org, { action: "update_draft", id, version: 1, ...content });
   assert.equal(version, 2);
@@ -94,6 +95,7 @@ test("general drafts stay private and enter approval only after a versioned subm
   assert.equal(document.id, id);
   assert.equal(document.body, content.body);
   assert.equal(document.kind, "회의록");
+  assert.notEqual(document.created_at.slice(0, 4), "2020");
   assert.equal(document.status, "pending");
   assert.deepEqual(document.approvers, ["reviewer"]);
   await call("author", org, { action: "submit_draft", id, version: 3 }, 404);

@@ -1,6 +1,6 @@
-import { sqliteTable, text, integer, primaryKey, uniqueIndex, index, check } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, primaryKey, uniqueIndex, index, check, foreignKey } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
-import { documents, organizations } from "./schema";
+import { documents, members, organizations } from "./schema";
 
 // Triggers from drizzle/0008, 0009 and 0010 (append-only audit, attachment chunk cleanup,
 // applied metric-link lock) live only in the .sql migrations; drizzle cannot declare them.
@@ -53,3 +53,29 @@ export const documentMetricLinks = sqliteTable("document_metric_links", {
   check("link_month", sql`${t.month} BETWEEN 1 AND 12`),
   check("link_value", sql`${t.value} BETWEEN 1 AND 1000000000`),
 ]);
+
+export const orgSettings = sqliteTable("org_settings", {
+  orgId: text("org_id").primaryKey().references(() => organizations.id),
+  body: text("body").notNull(),
+  logo: text("logo"),
+  seal: text("seal"),
+  version: integer("version").notNull().default(1),
+  updatedBy: text("updated_by").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+export const memberTitles = sqliteTable("member_titles", {
+  orgId: text("org_id").notNull(),
+  userId: text("user_id").notNull(),
+  title: text("title").notNull(),
+}, t => [
+  primaryKey({ columns: [t.orgId, t.userId] }),
+  foreignKey({ columns: [t.orgId, t.userId], foreignColumns: [members.orgId, members.userId] }),
+]);
+
+export const onboardingMarks = sqliteTable("onboarding_marks", {
+  orgId: text("org_id").notNull(),
+  userId: text("user_id").notNull(),
+  item: text("item").notNull(),
+  doneAt: text("done_at").notNull(),
+}, t => [primaryKey({ columns: [t.orgId, t.userId, t.item] })]);

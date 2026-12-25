@@ -39,7 +39,7 @@ async function office(run, prepare) {
     await rm(root, { recursive: true, force: true });
   }
 }
-const setupForm = (code, extra) => ({ code, email: 'first@example.org', name: '첫 관리자', password, password2: password, ...extra });
+const setupForm = (code, extra) => ({ code, org: '첫 기관', email: 'first@example.org', name: '첫 관리자', password, password2: password, ...extra });
 
 test('first-run setup: code, escaping, attempt limit and closing', async () => {
   await office(async ({ db, app, post, setupCode, cookieOf }) => {
@@ -57,6 +57,7 @@ test('first-run setup: code, escaping, attempt limit and closing', async () => {
     assert.match(html, /&quot;&gt;&lt;script&gt;/);
     assert.doesNotMatch(html, /<script/);
 
+    assert.equal((await post('/auth/setup', setupForm(setupCode, { org: ' ' }))).status, 400);
     assert.equal((await post('/auth/setup', setupForm('WRONG222'))).status, 401);
     assert.equal((await post('/auth/setup', setupForm(''))).status, 401);
     assert.equal((await post('/auth/setup', setupForm(setupCode, { password: 'short', password2: 'short' }))).status, 400);
@@ -66,6 +67,8 @@ test('first-run setup: code, escaping, attempt limit and closing', async () => {
     assert.equal(done.headers.get('location'), '/office/index.html');
     assert.equal((await app('/api/office', { headers: { cookie: cookieOf(done) } })).status, 200);
 
+    const view = await (await app('/api/office', { headers: { cookie: cookieOf(done) } })).json();
+    assert.deepEqual([view.organizations.map(o => [o.name, o.role]), view.canCreateOrg], [[['첫 기관', 'admin']], false]);
     assert.equal((await app('/auth/setup')).headers.get('location'), '/auth/login');
     assert.equal((await post('/auth/setup', setupForm(setupCode, { email: 'b@example.org' }))).status, 409);
     assert.doesNotMatch(await (await app('/auth/login')).text(), /첫 관리자 계정 만들기/);
@@ -103,7 +106,12 @@ test('invite links: permission, hash at rest, single use, expiry, reissue and si
     const rival = await login('rival@example.org');
     const officeAction = (cookie, org, body) => postJson('/api/office' + (org ? '?org=' + org : ''), body, cookie);
     const { id: org } = await (await officeAction(admin, '', { action: 'create_org', name: '기관' })).json();
-    const { id: other } = await (await officeAction(rival, '', { action: 'create_org', name: '다른 기관' })).json();
+    // One institution per server, but servers that already hold more keep working.
+    assert.equal((await officeAction(rival, '', { action: 'create_org', name: '다른 기관' })).status, 409);
+    assert.equal(db.prepare('SELECT count(*) n FROM members').get().n, 1);
+    const other = 'older-org';
+    db.prepare('INSERT INTO organizations VALUES(?,?,?)').run(other, '다른 기관', at);
+    db.prepare("INSERT INTO members SELECT ?,id,email,name,'admin' FROM selfhost_accounts WHERE email='rival@example.org'").run(other);
     const invite = (cookie, id, email) => officeAction(cookie, id, { action: 'invite', email, role: 'staff' });
     const link = (email, cookie = admin, origin) => postJson('/auth/invite-link', { email }, cookie, origin);
     const tokenOf = async response => {
@@ -171,9 +179,9 @@ test('invite links: permission, hash at rest, single use, expiry, reissue and si
     const worker = cookieOf(results.find(r => r.status === 303));
     const mine = await (await app('/api/office', { headers: { cookie: worker } })).json();
     assert.equal(mine.user.email, 'worker@example.org');
-    assert.equal(mine.invitations[0].org_id, org);
+    assert.deepEqual([mine.organizations.map(o => [o.id, o.role]), mine.invitations], [[[org, 'staff']], []]);
     assert.equal((await signup(second)).status, 410);
-    assert.equal((await link('worker@example.org')).status, 409);
+    assert.equal((await link('worker@example.org')).status, 403); // joined: the invitation is used up
 
     let last;
     for (let i = 0; i < 31; i++) last = await link('nobody@example.org');
@@ -243,6 +251,7 @@ test('a v0.17 backup without the onboarding migration restores, and restored lin
     const check = new DatabaseSync(restored, { readOnly: true });
     assert.equal(check.prepare('SELECT email FROM selfhost_accounts').get().email, 'old@example.org');
     assert.equal(check.prepare('SELECT COUNT(*) AS n FROM selfhost_signup_tokens').get().n, 0);
+    assert.equal(check.prepare('SELECT COUNT(*) AS n FROM selfhost_reset_tokens').get().n, 0);
     check.close();
 
     (await build(partial, v017)).close();
@@ -303,4 +312,51 @@ test('invite-link.js: support check, escaping, copy and manual fallback', async 
   assert.equal(context.lifecycleClick({ dataset: { memberRetire: 'c', role: 'staff', name: 'C' } }), true);
   await flush();
   assert.match(said.at(-1), /담당 사업이 2개/);
+});
+
+test('reset links: only for people the creator administers, single use, audited, revoked by restore', async () => {
+  await office(async ({ db, app, post, postJson, cookieOf, login }) => {
+    const admin = await login('admin@example.org'), worker = await login('worker@example.org');
+    const id = email => db.prepare('SELECT id FROM selfhost_accounts WHERE email=?').get(email).id;
+    const link = (email, cookie = admin, origin) => postJson('/auth/reset-link', { userId: id(email) }, cookie, origin);
+    const { id: org } = await (await postJson('/api/office', { action: 'create_org', name: '기관' }, admin)).json();
+    const member = (email, role, at = org) => db.prepare('INSERT INTO members SELECT ?,id,email,name,? FROM selfhost_accounts WHERE email=?').run(at, role, email);
+
+    assert.equal((await link('worker@example.org')).status, 403); // not a member yet
+    member('worker@example.org', 'staff');
+    assert.equal((await postJson('/auth/reset-link', { userId: id('worker@example.org') })).status, 401);
+    assert.equal((await link('admin@example.org', worker)).status, 403);
+    assert.equal((await link('admin@example.org')).status, 400);
+    assert.equal((await postJson('/auth/reset-link', { userId: { $: 1 } }, admin)).status, 400);
+    assert.equal((await link('worker@example.org', admin, 'https://other.invalid')).status, 403);
+
+    const tokenOf = async r => { assert.equal(r.status, 201); return new URL((await r.json()).url).searchParams.get('token'); };
+    const first = await tokenOf(await link('worker@example.org')), second = await tokenOf(await link('worker@example.org'));
+    const reset = (token, extra) => post('/auth/reset', { token, password: 'another secret phrase', password2: 'another secret phrase', ...extra });
+    assert.equal((await reset(first)).status, 410);
+    assert.equal((await app('/auth/reset?token=' + second)).headers.get('referrer-policy'), 'strict-origin');
+    assert.equal((await reset(second, { password: 'short', password2: 'short' })).status, 400);
+
+    // A second institution the creator does not run, retirement and lost rights each disable the link.
+    const usable = async expected => assert.equal((await app('/auth/reset?token=' + second)).status, expected ? 200 : 410);
+    db.prepare('INSERT INTO organizations VALUES(?,?,?)').run('older', '다른 기관', at);
+    member('worker@example.org', 'staff', 'older'); await usable(false);
+    db.prepare("DELETE FROM members WHERE org_id='older'").run(); await usable(true);
+    const role = (email, value) => db.prepare('UPDATE members SET role=? WHERE user_id=?').run(value, id(email));
+    role('worker@example.org', 'retired'); await usable(false); role('worker@example.org', 'staff');
+    role('admin@example.org', 'manager'); await usable(false); role('admin@example.org', 'admin'); await usable(true);
+
+    const results = await Promise.all([reset(second), reset(second)]);
+    assert.deepEqual(results.map(r => r.status).sort(), [303, 410]);
+    const fresh = cookieOf(results.find(r => r.status === 303));
+    assert.equal((await app('/api/office', { headers: { cookie: fresh } })).status, 200);
+    assert.equal((await app('/api/office', { headers: { cookie: worker } })).status, 401);
+    assert.equal(await login('worker@example.org'), undefined);
+    assert.ok(await login('worker@example.org', 'another secret phrase'));
+    assert.deepEqual(db.prepare("SELECT action,count(*) n FROM audit WHERE action LIKE '비밀번호%' GROUP BY action ORDER BY action").all().map(r => [r.action, r.n]),
+      [['비밀번호 재설정', 1], ['비밀번호 재설정 링크 발급', 2]]);
+  }, async db => {
+    await createAccount(db, 'admin@example.org', '관리자', password);
+    await createAccount(db, 'worker@example.org', '직원', password);
+  });
 });

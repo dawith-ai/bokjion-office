@@ -26,7 +26,9 @@ test('launch workflow: four roles, approval, accounting, HR, performance, archiv
   for(const role of roles){await login(role);users[role]=(await api(role,'')).user.id}
   const {id:org}=await api('admin','',{action:'create_org',name:'가상 종합사회복지관'},201);
   for(const role of roles.slice(1)){await api('admin',org,{action:'invite',email:role+'@example.invalid',role});await api(role,org,{action:'join'})}
-  const {id:other}=await api('staff','',{action:'create_org',name:'다른 가상 기관'},201);
+  await api('staff','',{action:'create_org',name:'다른 가상 기관'},409);
+  const other='second-org',extra=openDatabase(path);
+  try{extra.prepare('INSERT INTO organizations VALUES(?,?,?)').run(other,'다른 가상 기관','2025-01-01T00:00:00.000Z');extra.prepare("INSERT INTO members SELECT ?,user_id,email,name,'admin' FROM members WHERE user_id=?").run(other,users.staff)}finally{extra.close()}
   await api('finance',other,undefined,403);
   const year=2025,{id:project}=await api('admin',org,{action:'project_create',year,code:'S01',name:'경로식당',owner:users.staff},201);
   const {id:line}=await api('finance',org,{action:'budget_create',projectId:project,account:'급식비',fund:'보조금',amount:200000},201);

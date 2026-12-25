@@ -39,12 +39,12 @@ const DawithEditor=(()=>{
   }
   const forms={
     '일반 기안':['기안 목적','주요 내용','요청 및 협조 사항'],
-    '업무 협조':['협조 요청 사항','세부 내용','회신 기한'],
-    '사업 계획서':['사업 목적','사업 개요','세부 추진 내용','예산 계획','기대 효과'],
-    '사업 결과보고':['사업 개요','추진 실적','평가 및 개선 사항','향후 계획'],
-    '업무일지':['업무 일시 및 대상','주요 업무 내용','특이 사항 및 후속 조치'],
-    '회의록':['일시 및 장소','참석자','안건 및 논의 내용','결정 사항','후속 조치'],
-    '공문':['수신 및 참조','본문','붙임'],
+    '업무 협조':['협조 요청 사항','세부 내용'],
+    '사업 계획서':['사업 목적','세부 추진 내용','예산 계획','기대 효과'],
+    '사업 결과보고':['추진 실적','평가 및 개선 사항','향후 계획'],
+    '업무일지':['주요 업무 내용','특이 사항 및 후속 조치'],
+    '회의록':['논의 내용','결정 사항','후속 조치'],
+    '공문':['관련','요청 내용','붙임'],
     '일반기안':['기안 목적','주요 내용','요청 및 협조 사항'],
     '계획서':['사업 목적','사업 개요','세부 추진 내용','예산 계획','기대 효과'],
     '결과보고':['사업 개요','추진 실적','평가 및 개선 사항','향후 계획'],
@@ -111,7 +111,7 @@ const DawithEditor=(()=>{
       if(cmd==='table'){const n=window.getSelection()?.anchorNode;if((n?.nodeType===1?n:n?.parentElement)?.closest('table')){alert('표 밖에 커서를 놓아 주세요.');return}insert(area,'<table><tbody><tr><th>항목</th><th>내용</th><th>비고</th></tr><tr><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td></tr></tbody></table><p><br></p>');}
       else if(['row','rowDelete','col','colDelete','merge','split'].includes(cmd))tableEdit(area,cmd);
       else if(cmd==='pageBreak'){if(window.getSelection()?.anchorNode?.parentElement?.closest('table')){alert('쪽 나누기는 표 밖에서 사용해 주세요.');return}insert(area,'<div data-page-break="true"><br></div><p><br></p>')}
-      else if(cmd==='template'){if(area.textContent.trim()&&!confirm('현재 본문을 유지하고 양식을 추가하시겠습니까?'))return;insert(area,template(form?.querySelector('[name=kind],[name=type]')?.value||editor.dataset.kind||'일반 기안'))}
+      else if(cmd==='template'){if(area.textContent.trim()&&!confirm('현재 본문을 유지하고 양식을 추가하시겠습니까?'))return;insert(area,template(form?.querySelector('[name=kind]:checked,select[name=kind],[name=type]')?.value||editor.dataset.kind||'일반 기안'))}
       else if(cmd==='rule')insert(area,'<hr><p><br></p>');
       else if(cmd==='heading'||cmd==='paragraph')document.execCommand('formatBlock',false,cmd==='heading'?'H3':'P');
       else document.execCommand(cmd,false,null);

@@ -70,7 +70,7 @@ function renderHrAdvanced(box) {
     return [esc(x.name),r?.allocated==null?'미설정':duration(r.allocated),duration(r?.approved||0),
       duration(r?.pending||0),r?.remaining==null?'—':duration(r.remaining)];
   });
-  const allocate=admin?boxDetails('연차 부여량 설정',
+  const on=orgModuleOn('hr'),allocate=admin&&on?boxDetails('연차 부여량 설정',
     form('hr_allocate',choice('직원','userId',memberOpts())+'<div class="form-grid">'+
       field('연도','year','type="number" min="2000" max="2100" value="'+esc(year)+'"')+
       field('연간 총 부여 시간','hours','type="number" min="0" max="8784"')+
@@ -96,14 +96,14 @@ function renderHrAdvanced(box) {
     table(['직원','승인 건수','실제 시간','보상 방식'],reports.map(r=>[
       esc(name(r.user_id)),fmt(r.reports),duration(r.minutes),esc(modes[r.mode]||'미지정')]))+
     '<p class="muted">근무 시작 월별 승인된 결과보고만 합산합니다. 보상 방식은 관리용 분류입니다. 수당 계산·지급이나 보상휴가 부여는 별도로 처리해 주세요.</p></section>'+setup+
-    boxDetails('출퇴근 누락·정정 신청',fix)+
+    (on?boxDetails('출퇴근 누락·정정 신청',fix):'')+
     '<section class="panel"><h2>'+esc(hrMonth)+' 출퇴근 정정 내역</h2>'+
     table(['근무일','직원','기존','정정 요청','결재','반영'],fixes)+
     '<p class="muted">승인 후 관리자가 반영합니다. 원본 출퇴근 기록이 바뀌면 다시 신청해 주세요.</p></section>');
 }
 
 function hrAdvancedSubmit(b,f) {
-  if(b.action==='hr_correction')b.approvers=[b.approver1,b.approver2].filter(Boolean);
+  if(b.action==='hr_correction')b.approvers=approversOf(b);
   if(b.action==='hr_allocate'){
     b.minutes=Number(b.hours)*60+Number(b.extra);
     b.version=data.modules.hrAdvanced.balances.find(x=>x.user_id===b.userId&&x.year===Number(b.year))?.version||0;

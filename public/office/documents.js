@@ -1,10 +1,10 @@
-let editingDraft=null,composerState=null,saveTimer=null,saveFlight=null,savedKey=null,saveConflict=false,composerEpoch=0;
+let editingDraft=null,composerState=null,saveTimer=null,saveFlight=null,savedKey=null,saveConflict=false,composerEpoch=0,kindMemory={};
 const composerForm=()=>main.querySelector('form[data-action="compose_document"]');
 function composerKey(v){return JSON.stringify([v.kind,v.title,v.body,v.approvers,v.template?.id||null,v.template?.version||null,v.fieldValues||null,v.metricLinks||[]])}
 function activeTemplate(){return composerState?.template||editingDraft?.template||null}
 function composerPayload(v){const {template,fieldValues,metricLinks,shares,...fields}=v;return template?{...fields,templateId:template.id,templateVersion:template.version,fieldValues}:fields}
 function saveStatus(message){const e=main.querySelector('[data-composer-status]');if(e)e.textContent=message}
-function resetComposer(){clearTimeout(saveTimer);saveTimer=null;editingDraft=null;composerState=null;savedKey=null;saveConflict=false;composerEpoch++;chain=['']}
+function resetComposer(){clearTimeout(saveTimer);saveTimer=null;editingDraft=null;composerState=null;savedKey=null;saveConflict=false;kindMemory={};composerEpoch++;chain=['']}
 function composerDirty(){const f=composerForm();if(tab!=='write'||!f?.dataset)return false;try{return composerKey(readComposer(f))!==savedKey}catch{return true}}
 function leaveComposer(){if(tab!=='write')return true;if(busy||saveFlight){say('저장을 마친 뒤 이동해 주세요.');return false}return !composerDirty()||confirm('아직 저장되지 않은 변경 내용이 있습니다. 저장하지 않고 이동하시겠습니까?')}
 function beginComposer(){const f=composerForm();if(f?.dataset&&savedKey===null){try{savedKey=composerKey(readComposer(f))}catch{}}}
@@ -33,29 +33,31 @@ document.addEventListener('change',e=>{if(e.target.closest?.('form[data-action="
 
 function readComposer(f){
  if(!DawithEditor.sync(f))throw Error('본문은 20,000자 이하로 작성해 주세요.');
- const v=Object.fromEntries(new FormData(f)),extra={metricLinks:metricLinkRead(f),shares:sharePicked(f)};const template=activeTemplate();
+ const v=Object.fromEntries(new FormData(f)),extra={...(orgModuleOn('performance')?{metricLinks:metricLinkRead(f)}:{}),shares:sharePicked(f)};const template=activeTemplate();
  if(template)return {kind:template.kind,title:v.title,body:v.body,approvers:template.approvers,template,fieldValues:Object.fromEntries([...f.querySelectorAll('[data-field-value]')].map(field=>[field.dataset.fieldValue,field.value])),...extra};
- return {kind:v.kind,title:v.title,body:v.body,approvers:chain.filter(Boolean),...extra};
+ const body=joinKindBody(v.kind,readKindInputs(f),v.body);
+ if(body.length>20000)throw Error('입력 항목을 더한 본문이 20,000자를 넘습니다. 본문을 줄여 주세요.');
+ return {kind:v.kind,title:v.title,body,approvers:chain.filter(Boolean),...extra};
 }
 function renderComposer(box){
  const v=composerState||editingDraft||{kind:'일반 기안',title:'',body:''};
- const template=v.template;
- const eligible=data.members.filter(m=>m.user_id!==data.user.id&&canApprove(m));
+ const template=v.template,form=template?{values:{},body:v.body}:splitKindBody(v.kind,v.body);
+ const eligible=approverCandidates();
  const live=template&&(data.adminSettings?.templates||[]).find(t=>t.id===template.id&&t.version===template.version&&adminTemplateUsable(t));
  const stale=template&&!live;
- const route=template?'<ol aria-label="지정된 결재선">'+template.approvers.map(id=>'<li>'+esc(name(id))+'</li>').join('')+'</ol><p class="muted">기관 양식의 결재선은 고정되어 있습니다.</p>':
- '<div id="chain">'+chain.map((id,i)=>'<div class="approver"><select aria-label="결재자 '+(i+1)+'" data-approver="'+i+'"><option value="">직원 선택</option>'+eligible.map(m=>'<option value="'+esc(m.user_id)+'" '+(id===m.user_id?'selected':'')+'>'+esc(m.name)+' · '+roles[m.role]+'</option>').join('')+'</select>'+(i?'<button type="button" data-remove="'+i+'">삭제</button>':'')+'</div>').join('')+'</div><button type="button" data-add>결재자 추가</button>';
+ const route=template?'<ol aria-label="지정된 결재선">'+adminTemplateChain(template).map(id=>'<li>'+esc(memberLabel(id))+'</li>').join('')+'</ol><p class="muted">기관 양식의 결재선은 고정되어 있습니다.</p>':
+ '<div id="chain">'+chain.map((id,i)=>'<div class="approver"><select aria-label="결재자 '+(i+1)+'" data-approver="'+i+'"><option value="">직원 선택</option>'+eligible.map(m=>'<option value="'+esc(m.user_id)+'" '+(id===m.user_id?'selected':'')+'>'+esc(memberLabel(m.user_id))+(m.user_id===data.user.id?' (본인 전결)':'')+'</option>').join('')+'</select>'+(i?'<button type="button" data-remove="'+i+'">삭제</button>':'')+'</div>').join('')+'</div><button type="button" data-add>결재자 추가</button>';
  box.innerHTML='<div class="home-top"><h1>'+(editingDraft?'이어 쓰기':'문서 쓰기')+'</h1></div><div class="panel composer-panel"><div class="composer-save-status" data-composer-status role="status">'+(editingDraft?'서버에 저장된 문서':'쓰는 동안 자동으로 저장됩니다')+'</div>'+
  (stale?'<p class="notice">양식이 수정되었거나 작성 권한이 변경되었습니다. 작성 내용을 열람·저장할 수 있지만 상신할 수 없습니다. 새 양식으로 다시 기안해 주세요.</p>':'')+
- '<form data-action="compose_document"><label for="kind">문서 양식</label>'+
- (template?'<p><strong>'+esc(template.name)+'</strong> · '+esc(template.kind)+' · 양식 버전 '+esc(template.version)+'</p>':'<select id="kind" name="kind">'+kinds.map(k=>'<option '+(v.kind===k?'selected':'')+'>'+esc(k)+'</option>').join('')+'</select>')+
- '<label for="title">문서 제목</label><input id="title" name="title" maxlength="150" required value="'+esc(v.title)+'" placeholder="문서 제목을 입력하세요">'+(template?renderTemplateInputs(template,v.fieldValues||{}):'')+
- '<div class="row"><label>본문</label><label class="attachment-picker">한글 문서(HWPX) 불러오기<input type="file" data-hwpx-import accept=".hwpx,.hwp"></label></div>'+DawithEditor.field(v.body,v.kind)+
- '<details class="work-details link-details"'+(['업무일지','사업 결과보고'].includes(v.kind)||v.metricLinks?.length?' open':'')+'><summary>이 문서의 실적을 사업 실적에 더하기</summary>'+metricLinkEditor(v.metricLinks||[])+'</details><div class="attachment-section"><div class="row"><h3>붙임서류</h3><label class="attachment-picker">파일 추가<input type="file" data-attachment-input multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.docx,.xlsx,.hwp,.hwpx"></label></div><p class="muted">최대 10개, 파일당 5MB까지. 영수증 사진이나 스캔 PDF도 올릴 수 있습니다. 결재를 요청하기 전에는 나만 볼 수 있습니다.</p><div data-attachment-list data-scope="draft">'+(editingDraft?'첨부 목록을 불러오는 중…':'첨부파일 없음')+'</div></div><label>결재할 사람 (위에서부터 차례로)</label>'+
- (!template&&!eligible.length?'<p class="muted">결재자가 아직 없습니다. 문서를 임시저장한 후 직원 초대와 수락을 완료하면 상신할 수 있습니다.</p><button type="button" data-tab="members">직원·결재자 확인</button>':'')+route+(eligible.length?sharePicker(v.shares||[]):'')+
- '<div class="actions"><button type="button" data-preview-draft>문서 미리보기</button><button type="button" data-save-draft>임시저장</button><button class="primary" type="submit"'+(stale||(!template&&!eligible.length)?' disabled':'')+'>결재 요청</button></div><p class="muted">지출 품의는 예산·지출에서, 휴가와 초과근무는 근태·초과근무에서 쓰면 금액과 시간이 함께 반영됩니다.</p></form></div>';
- const custom=renderAdminTemplateSubmit();if(custom){box.insertAdjacentHTML('afterbegin',custom);}
- beginComposer();if(editingDraft)refreshAttachments(editingDraft.id,true);if(editingDraft&&!v.metricLinks)void restoreMetricLinks(editingDraft.id);
+ '<form data-action="compose_document">'+
+ (template?'<p><strong>'+esc(template.name)+'</strong> · '+esc(template.kind)+' · 양식 버전 '+esc(template.version)+'</p>':kindPicker(v.kind))+
+ '<label for="title">문서 제목</label><input id="title" name="title" maxlength="150" required value="'+esc(v.title)+'" placeholder="문서 제목을 입력하세요">'+(template?renderTemplateInputs(template,v.fieldValues||{}):'<div class="form-grid kind-fields" data-kind-fields>'+kindInputs(v.kind,form.values)+'</div>')+
+ '<div class="row"><label>본문</label><label class="attachment-picker">한글 문서(HWPX) 불러오기<input type="file" data-hwpx-import accept=".hwpx,.hwp"></label></div>'+DawithEditor.field(form.body,v.kind)+
+ (!orgModuleOn('performance')?'':'<details class="work-details link-details"'+(['업무일지','사업 결과보고'].includes(v.kind)||v.metricLinks?.length?' open':'')+'><summary>이 문서의 실적을 사업 실적에 더하기</summary>'+metricLinkEditor(v.metricLinks||[])+'</details>')+'<div class="attachment-section"><div class="row"><h3>붙임서류</h3><label class="attachment-picker">파일 추가<input type="file" data-attachment-input multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.docx,.xlsx,.hwp,.hwpx"></label></div><p class="muted">최대 10개, 파일당 5MB까지. 영수증 사진이나 스캔 PDF도 올릴 수 있습니다. 결재를 요청하기 전에는 나만 볼 수 있습니다.</p><div data-attachment-list data-scope="draft">'+(editingDraft?'첨부 목록을 불러오는 중…':'첨부파일 없음')+'</div></div><label>결재할 사람 (위에서부터 차례로)</label>'+
+ (!template&&!eligible.length?'<p class="muted">결재자가 아직 없습니다. 문서를 임시저장한 후 직원 초대와 수락을 완료하면 상신할 수 있습니다.</p><button type="button" data-tab="members">직원·결재자 확인</button>'+(data.role==='admin'?'<p class="muted">혼자 쓰는 기관이면 기관장과 본인 전결을 정해 바로 결재를 마칠 수 있습니다.</p><button type="button" data-tab="settings" data-org-start="approval">결재 설정 열기</button>':''):'')+route+(eligible.length?sharePicker(v.shares||[]):'')+
+ '<div class="actions"><button type="button" data-preview-draft>문서 미리보기</button><button type="button" data-save-draft>임시저장</button><button class="primary" type="submit"'+(stale||(!template&&!eligible.length)?' disabled':'')+'>결재 요청</button></div></form></div>';
+ const custom=renderAdminTemplateSubmit();if(custom)(box.querySelector('.home-top')||box).insertAdjacentHTML(box.querySelector('.home-top')?'afterend':'afterbegin',custom);
+ beginComposer();if(editingDraft)refreshAttachments(editingDraft.id,true);if(editingDraft&&!v.metricLinks&&orgModuleOn('performance'))void restoreMetricLinks(editingDraft.id);
 }
 // 저장된 실적 연결을 불러온 직후의 화면은 '변경 없음' 상태다.
 async function restoreMetricLinks(id){const f=composerForm(),clean=!composerDirty();try{await metricLinkRestore(f,id);if(clean&&f.isConnected&&editingDraft?.id===id)savedKey=composerKey(readComposer(f))}catch(e){say(e.message)}}
@@ -65,15 +67,15 @@ async function importHwpx(input){
  try{
   const {html,warnings}=await HwpxLite.toHtml(await file.arrayBuffer());if(composerForm()!==f)return;
   if(!confirm('지금 쓰던 본문을 불러온 문서 내용으로 바꿀까요?'))return;
-  const v=readComposer(f);composerState={...v,title:v.title||file.name.replace(/\.hwpx$/i,'').slice(0,150),body:'DWDOC1:'+html};render();scheduleComposer();
+  const v=readComposer(f),values=v.template?{}:splitKindBody(v.kind,v.body).values;composerState={...v,title:v.title||file.name.replace(/\.hwpx$/i,'').slice(0,150),body:joinKindBody(v.kind,values,'DWDOC1:'+html)};render();scheduleComposer();
   say(['본문을 불러왔습니다. 표와 줄바꿈을 확인해 주세요.',...warnings].join('\n'));
  }catch(e){say(e.message)}
 }
 async function exportHwpx(d){
  try{
   const files=[...main.querySelectorAll('[data-attachment-list] a')].map(a=>a.textContent);
-  const bytes=await HwpxLite.fromDocument({title:d.title,kind:d.kind,orgName:data.organization.name,registrationNumber:d.registration_number||'',authorName:name(d.author_id),createdAt:date(d.created_at).replace(/\u00a0/g,' '),statusLabel:statuses[d.status],approvers:d.approvers.map((id,i)=>({name:name(id),state:i<d.step?'승인':d.status==='pending'&&i===d.step?'대기':d.status==='rejected'&&i===d.step?'반려':'미처리'})),bodyHtml:DawithEditor.bodyHtml(d.body),attachments:files});
-  HwpxLite.download(bytes,((d.registration_number?d.registration_number+' ':'')+d.title).replace(/[\\/:*?"<>|]/g,'_')+'.hwpx');
+  const bytes=await HwpxLite.fromDocument({title:d.title,kind:d.kind,orgName:data.organization.name,registrationNumber:d.registration_number?docNo(d.registration_number):'',authorName:name(d.author_id),createdAt:date(d.created_at).replace(/\u00a0/g,' '),statusLabel:statuses[d.status],approvers:d.approvers.map((id,i)=>({name:name(id),state:i<d.step?'승인':d.status==='pending'&&i===d.step?'대기':d.status==='rejected'&&i===d.step?'반려':'미처리'})),bodyHtml:DawithEditor.bodyHtml(d.body),attachments:files});
+  HwpxLite.download(bytes,((d.registration_number?docNo(d.registration_number)+' ':'')+d.title).replace(/\u00a0/g,' ').replace(/[\\/:*?"<>|]/g,'_')+'.hwpx');
  }catch(e){say('한글 파일을 만들지 못했습니다. '+e.message)}
 }
 document.addEventListener('change',e=>{if(e.target.matches?.('[data-hwpx-import]'))importHwpx(e.target)});
@@ -89,6 +91,20 @@ function startTemplate(id){
  // immediately so a reload or attachment action cannot lose the selected form.
  savedKey=null;scheduleComposer();
 }
+const kindHints={'일반 기안':'내부 결재를 받을 때','업무 협조':'다른 부서에 부탁할 때','사업 계획서':'사업을 시작하기 전에','사업 결과보고':'사업을 마친 뒤에','업무일지':'하루 업무를 남길 때','회의록':'회의 내용을 남길 때','공문':'기관 밖으로 보낼 때'};
+function kindPicker(current){
+ const erp=[[orgModuleOn('budget'),'budget','지출 품의'],[orgModuleOn('hr'),'hr','휴가·초과근무']].filter(x=>x[0]);
+ return '<fieldset class="kind-picker"><legend>문서 종류</legend><div>'+visibleKinds(current).map(k=>'<label><input type="radio" name="kind" value="'+esc(k)+'"'+(k===current?' checked':'')+'><span><strong>'+esc(k)+'</strong><small>'+esc(kindHints[k]||'')+'</small></span></label>').join('')+'</div></fieldset>'+
+ (erp.length?'<p class="kind-erp">금액이나 시간이 걸린 문서는 여기서 씁니다. '+erp.map(([,to,label])=>'<button type="button" data-tab="'+to+'">'+label+'</button>').join('')+'</p>':'');
+}
+document.addEventListener('change',e=>{
+ const f=e.target.form;if(e.target.name!=='kind'||f?.dataset?.action!=='compose_document')return;
+ const box=f.querySelector('[data-kind-fields]');if(!box)return;
+ // 화면을 다시 그려도 남도록 폼이 아니라 여기에 둔다. 새 종류에 없는 항목은 저장되지 않으므로 알려 준다.
+ const now=readKindInputs(f),next=new Set((kindFields[e.target.value]||[]).map(x=>x[0])),left=Object.keys(now).filter(k=>now[k].trim()&&!next.has(k));
+ kindMemory={...kindMemory,...now};box.innerHTML=kindInputs(e.target.value,kindMemory);
+ if(left.length)say(e.target.value+' 서식에 없는 항목('+left.join(', ')+')은 저장되지 않습니다. 이 화면에서 원래 종류로 되돌리면 다시 나옵니다.');
+});
 function composerPreviewBody(v){
  if(!v.template?.fields?.length)return v.body;
  const content=v.body.startsWith('DWDOC1:')?v.body.slice(7):esc(v.body).replace(/\r?\n/g,'<br>');
@@ -96,8 +112,7 @@ function composerPreviewBody(v){
 }
 
 function draftList(){const drafts=data.drafts||[];return '<div class="panel"><h3>내 임시저장 문서 ('+drafts.length+')</h3><ul class="list">'+(drafts.length?drafts.map(d=>'<li class="row"><button class="doc" data-edit-draft="'+esc(d.id)+'"><strong>'+esc(d.title||'제목 없음')+'</strong><div class="muted">'+esc(d.template?.name||d.kind)+' · '+date(d.updated_at)+'</div></button><button data-delete-draft="'+esc(d.id)+'" aria-label="임시 문서 삭제">삭제</button></li>').join(''):'<li class="muted">임시저장한 문서가 없습니다.</li>')+'</ul></div>'}
-function documentSheet(d){return '<article class="doc-print-sheet"><h2>'+esc(d.kind)+'</h2><div class="signature-grid">'+(d.approvers||[]).map((id,i)=>'<div><small>'+esc(name(id))+'</small><strong>'+(i<(d.step||0)?'승인':i===d.step&&d.status==='pending'?'대기':'미처리')+'</strong></div>').join('')+'</div><table class="doc-meta"><tr><th>문서번호</th><td>'+esc(d.registration_number||'미등록')+(d.registration_source==='legacy'?' (이전 문서 소급 등록)':'')+'</td></tr><tr><th>제목</th><td>'+esc(d.title||'제목 없음')+'</td></tr><tr><th>기안자</th><td>'+esc(name(d.author_id||data.user.id))+'</td></tr><tr><th>작성일</th><td>'+esc(date(d.created_at||new Date()))+'</td></tr><tr><th>상태</th><td>'+esc(statuses[d.status]||'임시저장 / 미상신')+'</td></tr></table><div class="doc-rendered">'+DawithEditor.bodyHtml(d.body)+'</div>'+(d.id?'<p class="doc-attachment-print">붙임: <span data-attachment-print>확인 중</span></p>':'')+'</article>'}
-function previewComposer(f){try{const v=readComposer(f);const dialog=document.createElement('dialog');dialog.className='document-preview';dialog.innerHTML='<div class="row no-print"><h3>문서 미리보기</h3><div class="actions"><button type="button" data-print-doc>인쇄 / PDF</button><button type="button" data-close-preview>닫기</button></div></div>'+documentSheet({...v,body:composerPreviewBody(v),id:editingDraft?.id,created_at:editingDraft?.created_at});document.body.appendChild(dialog);dialog.addEventListener('click',e=>{if(e.target.closest('[data-close-preview]'))dialog.close();if(e.target.closest('[data-print-doc]'))printDawithDocument()});dialog.addEventListener('close',()=>dialog.remove());dialog.showModal();const from=main.querySelector('[data-attachment-list]'),print=dialog.querySelector('[data-attachment-print]');if(print)print.textContent=from?.querySelectorAll('a').length?[...from.querySelectorAll('a')].map(x=>x.textContent).join(' · '):'없음'}catch(e){say(e.message)}}
+function previewComposer(f){try{const v=readComposer(f);const dialog=document.createElement('dialog');dialog.className='document-preview';dialog.innerHTML='<div class="row no-print"><h3>문서 미리보기</h3><div class="actions"><button type="button" data-print-doc>인쇄 / PDF</button><button type="button" data-close-preview>닫기</button></div></div>'+documentSheet({...v,body:composerPreviewBody(v),id:editingDraft?.id});document.body.appendChild(dialog);dialog.addEventListener('click',e=>{if(e.target.closest('[data-close-preview]'))dialog.close();if(e.target.closest('[data-print-doc]'))printDawithDocument()});dialog.addEventListener('close',()=>dialog.remove());dialog.showModal();const from=main.querySelector('[data-attachment-list]'),print=dialog.querySelector('[data-attachment-print]');if(print)print.textContent=from?.querySelectorAll('a').length?[...from.querySelectorAll('a')].map(x=>x.textContent).join(' · '):'없음'}catch(e){say(e.message)}}
 async function saveComposer(f,submit){if(busy)return;clearTimeout(saveTimer);let v;try{v=readComposer(f);if(new Set(v.approvers).size!==v.approvers.length)throw Error('결재자를 중복 지정할 수 없습니다.');if(submit&&(!v.title.trim()||(!v.body.trim()&&!v.template?.fields?.length)||!v.approvers.length||!v.template&&v.approvers.length!==chain.length))throw Error('제목, 본문 및 결재자를 입력해 주세요.');if(submit&&v.template?.fields.some(field=>field.required&&!v.fieldValues[field.id]?.trim()))throw Error('양식의 필수 항목을 입력해 주세요.')}catch(e){say(e.message);return}
  busy=true;const buttons=[...main.querySelectorAll('button')].filter(b=>!b.disabled);buttons.forEach(b=>b.disabled=true);const inputs=[...f.querySelectorAll('input,select,textarea')].filter(e=>!e.disabled);inputs.forEach(e=>e.disabled=true);const editor=f.querySelector('.doc-edit-area');editor?.setAttribute('contenteditable','false');
  try{
@@ -112,11 +127,23 @@ async function attachmentRequest(action,doc,id='',file=null){const opts=action==
 async function refreshAttachments(doc,draft=false){const target=main.querySelector('[data-attachment-list]');if(!target?.dataset)return;try{const j=await attachmentRequest('list',doc);if(!target.isConnected)return;const list=j.attachments||[];target.innerHTML=list.length?'<ul class="attachment-list">'+list.map(a=>'<li><a href="'+esc(attachmentUrl('download',doc,a.id))+'" download>'+esc(a.filename)+'</a><small>'+Math.ceil(a.size/1024)+'KB</small>'+(draft?'<button type="button" data-remove-attachment="'+esc(a.id)+'">삭제</button>':'')+'</li>').join('')+'</ul>':'첨부파일 없음';const printable=main.querySelector('[data-attachment-print]');if(printable)printable.textContent=list.length?list.map(a=>a.filename).join(' · '):'없음'}catch(e){if(target.isConnected)target.textContent=e.message}}
 async function uploadAttachments(input){if(busy)return;const files=[...input.files];if(!files.length)return;if(files.length>10||files.some(f=>f.size>5242880||f.size===0)){say('파일은 최대 10개, 하나에 5MB까지 올릴 수 있습니다.');input.value='';return}clearTimeout(saveTimer);busy=true;input.disabled=true;const epoch=composerEpoch;try{if(saveFlight)await saveFlight;const f=composerForm();await persistComposer(readComposer(f),true);for(const file of files)await attachmentRequest('upload',editingDraft.id,'',file);say('첨부파일을 저장했습니다.')}catch(e){say(e.message)}finally{if(epoch===composerEpoch&&editingDraft)await refreshAttachments(editingDraft.id,true);busy=false;input.disabled=false;input.value='';if(composerDirty())scheduleComposer()}}
 async function removeAttachment(id){if(busy||!editingDraft||!confirm('이 첨부파일을 삭제하시겠습니까?'))return;busy=true;try{await attachmentRequest('delete',editingDraft.id,id);await refreshAttachments(editingDraft.id,true);say('첨부파일을 삭제했습니다.')}catch(e){say(e.message)}finally{busy=false;if(composerDirty())scheduleComposer()}}
-function attachmentDetail(d){return '<section class="attachment-section"><h3>붙임서류</h3><div data-attachment-list>첨부 목록을 불러오는 중…</div></section>'}
+function attachmentDetail(d){return '<section><h3>붙임서류</h3><div data-attachment-list>첨부 목록을 불러오는 중…</div></section>'}
 document.addEventListener('change',e=>{if(e.target.matches?.('[data-attachment-input]'))uploadAttachments(e.target)});
 async function deleteDraft(id){const d=(data.drafts||[]).find(x=>x.id===id);if(!d||!confirm('이 임시 문서를 삭제하시겠습니까?'))return;await action({action:'delete_draft',id:d.id,version:d.version})}
-function documentHistory(d){const rows=d.history||[];return '<h3>결재 처리 이력</h3><ul class="list">'+(rows.length?rows.map(h=>'<li><div class="row"><strong>'+esc(h.action)+'</strong><small>'+esc(date(h.created_at))+'</small></div><div class="muted">'+esc(name(h.actor_id))+'</div>'+(h.detail?'<p class="history-note">'+esc(h.detail)+'</p>':'')+'</li>').join(''):'<li class="muted">표시할 처리 이력이 없습니다.</li>')+'</ul>'}
-function documentClick(b){const d=b.dataset,f=main.querySelector('form[data-action="compose_document"]');if(d.startTemplate){startTemplate(d.startTemplate);return true}if(d.copyDoc){const source=lookupDoc(d.copyDoc);if(!source||source.author_id!==data.user.id||!kinds.includes(source.kind)||!leaveComposer())return true;resetComposer();const allowed=new Set(data.members.filter(m=>canApprove(m)&&m.user_id!==data.user.id).map(m=>m.user_id));chain=source.approvers.filter(id=>allowed.has(id));if(!chain.length)chain=[''];composerState={kind:source.kind,title:source.title.slice(0,144)+' (복사)',body:source.body,approvers:chain.filter(Boolean)};savedKey=composerKey({kind:'일반 기안',title:'',body:'',approvers:[]});tab='write';selected='';render();scheduleComposer();say('문서 내용을 새 기안으로 복사했습니다. 결재선과 붙임서류를 다시 확인해 주세요.');return true}if(d.editDraft){if(!leaveComposer())return true;resetComposer();editingDraft=(data.drafts||[]).find(x=>x.id===d.editDraft);if(!editingDraft)return true;composerState=null;chain=editingDraft.approvers.length?[...editingDraft.approvers]:[''];tab='write';selected='';render();return true}
+function documentHistory(d){const rows=d.history||[];return '<details class="doc-history"><summary>결재 처리 이력 '+rows.length+'건</summary><ul class="list">'+(rows.length?rows.map(h=>'<li><div class="row"><strong>'+esc(h.action)+'</strong><small>'+esc(date(h.created_at))+'</small></div><div class="muted">'+esc(name(h.actor_id))+'</div>'+(h.detail?'<p class="history-note">'+esc(h.detail)+'</p>':'')+'</li>').join(''):'<li class="muted">표시할 처리 이력이 없습니다.</li>')+'</ul></details>'}
+// 결재 화면: 왼쪽은 종이, 오른쪽은 결재할 일. 휴대전화에서는 승인·반려가 화면 아래에 머문다.
+function documentView(d){
+ const active=d.status==='pending'&&d.approvers[d.step]===data.user.id&&data.role!=='staff',withdraw=d.status==='pending'&&d.author_id===data.user.id&&d.step===0;
+ const words={approved:'승인',waiting:'결재 대기',rejected:'반려',none:'차례 전'};
+ const line=(state,who,what,at,note)=>'<li class="'+state+'"><strong>'+esc(who)+'</strong><span>'+esc(what)+(at?' · '+date(at):'')+'</span>'+(note?'<q>'+esc(note)+'</q>':'')+'</li>';
+ return '<div class="doc-view"><div class="doc-view-top"><button data-back>← 목록</button><div class="actions"><button data-print-doc>인쇄·PDF</button><button data-hwpx-doc>HWPX 저장(시험)</button>'+(d.author_id===data.user.id&&kinds.includes(d.kind)?'<button data-copy-doc="'+esc(d.id)+'">문서 복사</button>':'')+'</div></div>'+
+ '<div class="doc-view-paper"><div class="doc-view-name"><h1>'+esc(d.title)+'</h1><span class="status '+d.status+'">'+statuses[d.status]+'</span></div>'+relatedModule(d)+documentSheet(d)+'</div>'+
+ '<aside class="doc-side" aria-label="결재">'+
+ (active?'<section class="doc-decide"><h2>내가 결재할 차례입니다</h2><label for="note">결재 의견 <small>반려할 때는 꼭 적어 주세요</small></label><textarea id="note" maxlength="1000" rows="2"></textarea><div class="actions"><button class="primary" data-decision="approve">승인</button><button class="danger" data-decision="reject">반려</button></div></section>':'')+
+ '<section><h3>결재선</h3><ol class="doc-steps">'+line('approved',memberLabel(d.author_id),'기안',submittedAt(d))+approvalSteps(d).map((s,i)=>line(s.state,memberLabel(s.id),words[s.state]+(isOwnFinal(d,i)?' (전결)':''),s.at,s.note)).join('')+'</ol>'+(withdraw?'<button data-decision="withdraw">상신 회수</button>':'')+'</section>'+
+ attachmentDetail(d)+metricLinkDetail(d)+shareDetail(d)+'<section>'+documentHistory(d)+'</section></aside></div>';
+}
+function documentClick(b){const d=b.dataset,f=main.querySelector('form[data-action="compose_document"]');if(d.startTemplate){startTemplate(d.startTemplate);return true}if(d.copyDoc){const source=lookupDoc(d.copyDoc);if(!source||source.author_id!==data.user.id||!kinds.includes(source.kind)||!leaveComposer())return true;resetComposer();const allowed=new Set(approverCandidates().map(m=>m.user_id));chain=source.approvers.filter(id=>allowed.has(id));if(!chain.length)chain=[''];composerState={kind:source.kind,title:source.title.slice(0,144)+' (복사)',body:source.body,approvers:chain.filter(Boolean)};savedKey=composerKey({kind:'일반 기안',title:'',body:'',approvers:[]});tab='write';selected='';render();scheduleComposer();say('문서 내용을 새 기안으로 복사했습니다. 결재선과 붙임서류를 다시 확인해 주세요.');return true}if(d.editDraft){if(!leaveComposer())return true;resetComposer();editingDraft=(data.drafts||[]).find(x=>x.id===d.editDraft);if(!editingDraft)return true;composerState=null;chain=editingDraft.approvers.length?[...editingDraft.approvers]:[''];tab='write';selected='';render();return true}
  if(d.removeAttachment){removeAttachment(d.removeAttachment);return true}
  if(d.deleteDraft){deleteDraft(d.deleteDraft);return true}
  if('saveDraft'in d){saveComposer(f,false);return true}

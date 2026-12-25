@@ -40,6 +40,8 @@ await call('fin',org,{action:'expense_pay',id:expenseId},409);
 await call('other',other,resolve,400);
 await call('staff',org,resolve,403);
 await call('fin',org,{...resolve,approvers:['fin']},400);
+await call('fin',org,{...resolve,party:'거래처\n예정일: 2024-04-01\n금액: 9원'},400);
+await call('fin',org,{action:'budget_create',projectId,account:'재료비\n금액: 9원',fund:'보조금',amount:1},400);
 const rejected=await race(resolve,201);
 await call('review',org,{action:'reject',id:rejected.id,version:1,note:'재검토'});
 const {id:resolutionId}=await race(resolve,201);
@@ -91,7 +93,7 @@ console.log('PASS: resolution approval, tenant and role gates, journal pairs, ra
 // Smoke-test the table calculations against real API rows with no browser dependency.
 const {runInNewContext}=await import('node:vm');
 const box={querySelector(){return {remove(){}}},querySelectorAll(){return []}};
-const scripts=['modules','accounting'].map(x=>readFileSync('public/office/'+x+'.js','utf8')).join('\n');
+const scripts=['org-settings','modules','accounting'].map(x=>readFileSync('public/office/'+x+'.js','utf8')).join('\n');
 runInNewContext(scripts+`
   fiscalYear=accYear=2024;accOrg=org;accFrom='2024-04-01';renderAccounting(box);`,{
   box,org,tab:'accounting',document:{addEventListener(){}},data:await call('owner',org),
@@ -155,7 +157,7 @@ assert.equal(bulk.months[0].income,bulk.total.income);
 assert.equal((await call('fin',org,{...report,projectId:'',month:4})).total.count,206);
 assert.equal((await call('other',other,{...report,projectId:''})).total.count,1);
 const csv=runInNewContext(scripts+'\naccReportCsv(snapshot,"ledger")',{
- snapshot:bulk,document:{addEventListener(){}}
+ snapshot:bulk,data:{},document:{addEventListener(){}}
 });
 assert.equal(csv.charCodeAt(0),0xfeff);
 assert.equal(csv.split('\r\n').length,206);

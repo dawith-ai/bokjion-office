@@ -126,6 +126,64 @@ export async function consumeSignupToken(sqlite, token, name, password) {
   });
 }
 
+const resetMilliseconds = 24 * 60 * 60 * 1000;
+// Whoever holds a reset link can sign in as that person, so its creator must
+// administer every organization the person works in. Both creation and use are
+// written to those organizations' audit logs.
+const resettable = (account, creator) => `${account}<>${creator}
+  AND EXISTS(SELECT 1 FROM members t WHERE t.user_id=${account} AND t.role<>'retired')
+  AND NOT EXISTS(SELECT 1 FROM members t WHERE t.user_id=${account} AND NOT EXISTS(
+    SELECT 1 FROM members c WHERE c.org_id=t.org_id AND c.user_id=${creator} AND c.role='admin'))`;
+const usableReset = `token_hash=? AND used_at IS NULL AND expires_at>?
+  AND ${resettable('selfhost_reset_tokens.account_id', 'selfhost_reset_tokens.created_by')}`;
+const logReset = (sqlite, accountId, actorId, action) => sqlite.prepare(`
+  INSERT INTO audit(id,org_id,actor_id,document_id,action,detail,created_at)
+  SELECT lower(hex(randomblob(16))),org_id,?,NULL,?,name,? FROM members WHERE user_id=?`)
+  .run(actorId, action, new Date().toISOString(), accountId);
+
+export function createResetToken(sqlite, accountId, createdBy) {
+  if (typeof accountId !== 'string') fail(400, '직원을 확인해 주세요.');
+  return transaction(sqlite, () => {
+    if (accountId === createdBy) fail(400, '본인 비밀번호는 비밀번호 변경에서 바꾸세요.');
+    if (!sqlite.prepare(`SELECT 1 FROM selfhost_accounts WHERE id=?1 AND ${resettable('?1', '?2')}`).get(accountId, createdBy)) {
+      fail(403, '이 직원의 비밀번호를 재설정할 권한이 없습니다.');
+    }
+    const now = Date.now();
+    const token = randomBytes(32).toString('base64url');
+    const expiresAt = now + resetMilliseconds;
+    sqlite.prepare('DELETE FROM selfhost_reset_tokens WHERE expires_at<=? OR account_id=?').run(now, accountId);
+    sqlite.prepare('INSERT INTO selfhost_reset_tokens(token_hash,account_id,created_by,expires_at) VALUES(?,?,?,?)')
+      .run(hashToken(token), accountId, createdBy, expiresAt);
+    logReset(sqlite, accountId, createdBy, '비밀번호 재설정 링크 발급');
+    return { token, expiresAt };
+  });
+}
+
+export function resetTokenEmail(sqlite, token) {
+  const hash = signupTokenHash(token);
+  if (!hash) return null;
+  return sqlite.prepare(`SELECT (SELECT email FROM selfhost_accounts WHERE id=account_id) AS email
+    FROM selfhost_reset_tokens WHERE ${usableReset}`).get(hash, Date.now())?.email ?? null;
+}
+
+// Returns null for every unusable link. Ends all of the person's sessions.
+export async function consumeResetToken(sqlite, token, password) {
+  if (!resetTokenEmail(sqlite, token)) return null;
+  checkPassword(password);
+  const salt = randomBytes(16);
+  const passwordHash = await hashPassword(password, salt);
+  return transaction(sqlite, () => {
+    const now = Date.now();
+    const used = sqlite.prepare(`UPDATE selfhost_reset_tokens SET used_at=? WHERE ${usableReset} RETURNING account_id`)
+      .get(now, signupTokenHash(token), now);
+    if (!used) return null;
+    sqlite.prepare('UPDATE selfhost_accounts SET salt=?,password_hash=? WHERE id=?').run(salt, passwordHash, used.account_id);
+    sqlite.prepare('DELETE FROM selfhost_sessions WHERE account_id=?').run(used.account_id);
+    logReset(sqlite, used.account_id, used.account_id, '비밀번호 재설정');
+    return { id: used.account_id, password_hash: passwordHash };
+  });
+}
+
 // Revokes every session, including the caller's: issue a new one afterwards.
 // Returns null when the current password is wrong or changed meanwhile.
 export async function changePassword(sqlite, accountId, current, next) {

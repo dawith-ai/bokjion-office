@@ -5,7 +5,7 @@ function adminSettingsOption(value, label, selected) {
 function adminApproverRow(approverId, index) {
   const candidates = data.members.filter(member => ['admin', 'manager', 'finance'].includes(member.role));
   const options = adminSettingsOption('', '직원 선택', !approverId) + candidates.map(member =>
-    adminSettingsOption(member.user_id, `${member.name} · ${roles[member.role]}`, member.user_id === approverId),
+    adminSettingsOption(member.user_id, memberLabel(member.user_id), member.user_id === approverId),
   ).join('');
   return `<div class="approver">
     <select data-admin-approver aria-label="결재자 ${index + 1}" required>${options}</select>
@@ -47,9 +47,14 @@ function adminTemplateFields(template) {
     <label>작성 가능 부서<select name="departmentId">${adminSettingsOption('','모든 부서',!template?.departmentId)+data.adminSettings.departments.map(dept=>adminSettingsOption(dept.id,dept.name,dept.id===template?.departmentId)).join('')}</select></label>
   </section>`;
 }
+// lib/admin-settings.mjs의 templateChainFor와 같은 계산이다.
+function adminTemplateChain(template) {
+  const approval=orgSettingsNow().approval,ownFinal=approval.selfFinal&&approval.headUserId===data.user.id;
+  return template.approvers.filter((id,i)=>id!==data.user.id||(ownFinal&&i===template.approvers.length-1));
+}
 function adminTemplateUsable(template) {
   const department=data.adminSettings.memberDepartments.find(row=>row.user_id===data.user.id)?.department_id||'';
-  return !template.approvers.includes(data.user.id)&&
+  return adminTemplateChain(template).length>0&&
     (!template.allowedRoles?.length||template.allowedRoles.includes(data.role))&&
     (!template.departmentId||template.departmentId===department);
 }
@@ -92,6 +97,25 @@ function renderAdminTemplateSubmit() {
   return '<section class="panel" id="custom-template-compose"><h2>기관 맞춤 양식</h2><p class="muted">양식을 선택하면 지정된 결재선과 입력 항목으로 새 기안을 작성합니다.</p><div class="actions">'+applicable.map(t=>'<button type="button" data-start-template="'+esc(t.id)+'">'+esc(t.name)+'</button>').join('')+'</div></section>';
 }
 
+function adminTitleForm(member) {
+  const positions = orgSettingsNow().positions, title = memberTitle(member.user_id);
+  if (!positions.length) return '<p class="muted">직위 목록을 만들면 여기에서 직위를 고릅니다.</p>';
+  return `<form class="workform" data-action="member_title_save">
+    <input type="hidden" name="userId" value="${esc(member.user_id)}">
+    <input type="hidden" name="expectedTitle" value="${esc(title)}">
+    <label>직위<select name="title">${adminSettingsOption('', '직위 없음', !title) + positions.map(position =>
+      adminSettingsOption(position, position, position === title)).join('')}</select></label>
+    <div class="actions"><button>직위 저장</button></div></form>`;
+}
+function adminRightForm(member) {
+  if (member.role !== 'admin') return `<div class="actions"><button type="button" data-admin-grant="${esc(member.user_id)}">관리자로 지정</button></div>`;
+  if (member.user_id === data.user.id) return '<p class="muted">기관 관리자입니다. 해제는 다른 관리자가 합니다.</p>';
+  return `<div class="workform" data-admin-release-box><label>해제한 뒤 권한<select data-admin-release-role>
+      ${['manager', 'finance', 'staff'].map(id => adminSettingsOption(id, roles[id], id === 'manager')).join('')}
+    </select></label>
+    <div class="actions"><button type="button" data-admin-release="${esc(member.user_id)}">관리자 해제</button></div></div>`;
+}
+
 function renderAdminSettings(box) {
   const { departments, memberDepartments, templates } = data.adminSettings;
   const assigned = new Map(memberDepartments.map(row => [row.user_id, row.department_id]));
@@ -111,22 +135,24 @@ function renderAdminSettings(box) {
 
   const roster = data.members.filter(member => member.role !== 'retired').map(member => {
     const departmentId = assigned.get(member.user_id) ?? '';
-    const summary = `${esc(member.name)} · ${esc(roles[member.role])} · ${esc(departmentNames.get(departmentId) ?? '부서 미배정')}`;
+    const summary = esc(memberLabel(member.user_id)) + (departments.length ? ` · ${esc(departmentNames.get(departmentId) ?? '부서 미배정')}` : '');
     if (!admin) return `<li>${summary}</li>`;
     const departmentOptions = adminSettingsOption('', '부서 미배정', !departmentId) + departments.map(department =>
       adminSettingsOption(department.id, department.name, department.id === departmentId),
     ).join('');
     return `<li><details class="work-details"><summary>${summary}</summary>
+      ${adminTitleForm(member)}
       <form class="workform" data-action="admin_member_save">
         <input type="hidden" name="userId" value="${esc(member.user_id)}">
         <input type="hidden" name="expectedRole" value="${esc(member.role)}">
         <input type="hidden" name="expectedDepartmentId" value="${esc(departmentId)}">
-        <label>부서<select name="departmentId">${departmentOptions}</select></label>
+        ${departments.length ? `<label>부서<select name="departmentId">${departmentOptions}</select></label>`
+          : '<input type="hidden" name="departmentId" value=""><p class="muted">부서를 쓰지 않습니다.</p>'}
         ${member.role === 'admin' ? '<input type="hidden" name="role" value="admin">' : `<label>역할<select name="role">
           ${Object.entries(roles).filter(([id]) => id !== 'admin' && id !== 'retired').map(([id, label]) => adminSettingsOption(id, label, id === member.role)).join('')}
         </select></label>`}
-        <div class="actions"><button>직원 설정 저장</button></div>
-      </form></details></li>`;
+        ${departments.length || member.role !== 'admin' ? '<div class="actions"><button>직원 설정 저장</button></div>' : ''}
+      </form>${adminRightForm(member)}</details></li>`;
   }).join('');
 
   box.innerHTML = `<section class="panel"><h2>부서</h2>
@@ -203,6 +229,18 @@ document.addEventListener('click', event => {
     form.querySelector('[data-admin-approver-add]').parentElement.hidden = approvers.length >= 8;
     const focusIndex = clickedIndex < 0 ? approvers.length - 1 : Math.min(clickedIndex, approvers.length - 1);
     rows.querySelectorAll('select')[focusIndex].focus();
+  }
+  if (fields.adminGrant) {
+    const member = data.members.find(row => row.user_id === fields.adminGrant);
+    if (confirm(`${member.name}님을 관리자로 지정합니다. 관리자는 모든 문서와 설정을 볼 수 있습니다.`)) {
+      action({ action: 'admin_grant', userId: member.user_id, expectedRole: member.role });
+    }
+  }
+  if (fields.adminRelease) {
+    const role = button.closest('[data-admin-release-box]').querySelector('[data-admin-release-role]').value;
+    if (confirm(`${name(fields.adminRelease)}님의 관리자 권한을 해제합니다. 새 권한은 ${roles[role]}입니다.`)) {
+      action({ action: 'admin_release', userId: fields.adminRelease, role });
+    }
   }
   if (fields.adminDepartmentDelete && confirm('이 부서를 삭제하시겠습니까?')) {
     action({ action: 'admin_department_delete', id: fields.adminDepartmentDelete, version: Number(fields.version) });
