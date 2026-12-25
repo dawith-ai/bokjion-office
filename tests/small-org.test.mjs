@@ -177,7 +177,7 @@ function screen(overrides = {}) {
   vm.runInContext(fs.readFileSync('public/demo/editor.js', 'utf8'), context);
   listeners.length = 0;
   for (const file of ['zip-lite', 'xml-lite', 'xlsx-lite', 'hwpx-lite', 'csv', 'org-settings', 'modules', 'operations', 'accounting', 'hr-advanced', 'admin-settings',
-    'migration', 'backup', 'document-shares', 'metric-links', 'audit-chain', 'invite-link', 'documents', 'work-home', 'office']) {
+    'migration', 'backup', 'document-shares', 'delegations', 'metric-links', 'audit-chain', 'invite-link', 'documents', 'work-home', 'office']) {
     vm.runInContext(fs.readFileSync(`public/office/${file}.js`, 'utf8').replace(/\nload\(\);\s*$/, ''), context, { filename: file });
   }
   const settings = { ...defaultSettings(), ...overrides.settings };

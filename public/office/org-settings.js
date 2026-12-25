@@ -3,7 +3,7 @@ const orgSettingsDefaults=()=>({v:1,facilityType:'',color:'',
  modules:{budget:true,accounting:true,performance:true,hr:true},positions:[],
  docNumber:{prefix:'',style:'plain',digits:6},hiddenKinds:[],
  workHours:{start:'09:00',end:'18:00',breakMinutes:60},
- approval:{headUserId:'',selfFinal:false,defaultChain:[]},
+ approval:{headUserId:'',selfFinal:false,defaultChain:[]},finalApprovers:[],
  letterhead:{sender:'',zip:'',address:'',phone:'',fax:'',email:'',homepage:''}});
 const orgSettingsNow=()=>data?.orgSettings?.settings||orgSettingsDefaults();
 const orgModuleOn=key=>orgSettingsNow().modules[key]!==false;
@@ -114,6 +114,8 @@ function orgApprovalTab(s){
   '<label>기관장<select name="headUserId">'+options(a.headUserId,'정하지 않음')+'</select></label>'+
   orgCheck('selfFinal','기관장이 올린 문서는 기관장이 직접 최종 결재합니다',a.selfFinal,'켜도 자동으로 승인되지 않습니다. 결재함에서 승인하세요.')+
   '<fieldset><legend>기본 결재선</legend><p class="muted">문서를 쓸 때 미리 채워집니다. 작성자가 바꿔도 됩니다.</p><div class="form-grid">'+[0,1,2,3].map(i=>'<label>'+(i+1)+'번째 결재자<select name="chain'+i+'">'+options(a.defaultChain[i],'없음')+'</select></label>').join('')+'</div></fieldset>','결재 규칙 저장')+
+ orgPanel('전결권','전결권이 있는 직원은 자기 차례에 남은 결재를 생략하고 문서를 끝낼 수 있습니다. 기관장이 자리를 비울 때를 대비해 사무국장에게 주는 경우가 많습니다.','finalApprovers',
+  people.length?'<fieldset><legend>전결할 수 있는 직원</legend>'+people.map(m=>orgCheck('final:'+m.user_id,memberLabel(m.user_id),(s.finalApprovers||[]).includes(m.user_id))).join('')+'</fieldset><p class="muted">지출 문서도 전결할 수 있습니다. 전결한 사람과 시각은 결재란과 활동 기록에 남습니다.</p>':'<p class="muted">결재할 수 있는 직원이 없습니다.</p>','전결권 저장')+
  orgPanel('문서번호','연도와 일련번호를 어떻게 적을지 정합니다.','docNumber',
   '<div class="form-grid"><label>번호 앞머리 (선택)<input name="prefix" maxlength="12" pattern="[가-힣A-Za-z0-9]*" title="한글, 영문, 숫자만 띄어쓰기 없이 넣으세요." placeholder="예: 행복" value="'+esc(n.prefix)+'"></label><label>적는 방식<select name="style">'+orgOption('plain','연도-번호',n.style!=='ho')+orgOption('ho','제 연도-번호 호',n.style==='ho')+'</select></label><label>번호 자릿수<select name="digits">'+[1,2,3,4,5,6].map(d=>orgOption(d,d===1?'1자리 (0을 붙이지 않음)':d+'자리',d===n.digits)).join('')+'</select></label></div>'+
   '<p role="status">예시: <strong data-org-no>'+esc(orgNoExample(n))+'</strong></p><p class="notice">이미 인쇄한 문서와 번호 표기가 달라집니다. 연도와 일련번호는 바뀌지 않습니다.</p>','번호 형식 저장')+
@@ -196,6 +198,7 @@ function orgSectionValue(b){
  if(b.section==='docNumber')return orgNoConfig(b);
  if(b.section==='letterhead')return Object.fromEntries(Object.keys(orgSettingsDefaults().letterhead).map(k=>[k,String(b[k]||'').trim()]));
  if(b.section==='kinds')return kinds.filter(k=>b['hide:'+k]);
+ if(b.section==='finalApprovers')return orgApprovers().map(m=>m.user_id).filter(id=>b['final:'+id]);
  if(b.section==='workHours')return {start:b.start,end:b.end,breakMinutes:Number(b.breakMinutes)};
  return {headUserId:b.headUserId||'',selfFinal:!!b.selfFinal,defaultChain:[0,1,2,3].map(i=>b['chain'+i]).filter(Boolean)};
 }
@@ -211,6 +214,7 @@ function orgProblem(section,value){
   if(length<=0)return '끝나는 시각을 시작 시각보다 늦게 넣으세요.';
   if(length-value.breakMinutes<60||length-value.breakMinutes>720)return '휴게시간을 뺀 근무시간을 1~12시간으로 맞추세요.';
  }
+ if(section==='finalApprovers'&&value.length>8)return '전결권은 8명까지 줄 수 있습니다.';
  if(section==='approval'){
   if(value.selfFinal&&!value.headUserId)return '기관장을 먼저 고르세요.';
   if(repeated(value.defaultChain))return '기본 결재선에 같은 사람이 두 번 있습니다.';

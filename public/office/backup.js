@@ -7,10 +7,10 @@ const backupLabels = {
   departments: '부서', member_departments: '직원 부서 배정', approval_templates: '결재 양식',
   hr_month_closures: '근태 월 마감', metric_reviews: '성과 검토 기록', document_registrations: '문서번호 등록대장',
   document_shares: '참조·공람', audit_chain: '활동 기록 확인값', document_metric_links: '문서와 실적 연결',
-  org_settings: '기관 설정', member_titles: '직위', onboarding_marks: '시작 안내 표시',
+  org_settings: '기관 설정', member_titles: '직위', onboarding_marks: '시작 안내 표시', approval_delegations: '대결자 지정', member_hires: '입사일',
 };
 // 이 표들이 생기기 전에 받은 백업에는 없을 수 있다. lib/backup.mjs와 같은 목록이다.
-const optionalBackupTables = ['document_registrations','hr_month_closures','invitation_departments','document_shares','audit_chain','document_metric_links','org_settings','member_titles','onboarding_marks'];
+const optionalBackupTables = ['document_registrations','hr_month_closures','invitation_departments','document_shares','audit_chain','document_metric_links','org_settings','member_titles','onboarding_marks','approval_delegations','member_hires'];
 
 function renderBackup(box) {
   box.innerHTML = migrationSection() + `

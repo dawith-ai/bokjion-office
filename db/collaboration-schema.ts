@@ -79,3 +79,22 @@ export const onboardingMarks = sqliteTable("onboarding_marks", {
   item: text("item").notNull(),
   doneAt: text("done_at").notNull(),
 }, t => [primaryKey({ columns: [t.orgId, t.userId, t.item] })]);
+
+export const approvalDelegations = sqliteTable("approval_delegations", {
+  id: text("id").primaryKey(),
+  orgId: text("org_id").notNull(),
+  fromUser: text("from_user").notNull(),
+  toUser: text("to_user").notNull(),
+  startDate: text("start_date").notNull(),
+  endDate: text("end_date").notNull(),
+  reason: text("reason").notNull(),
+  createdBy: text("created_by").notNull(),
+  createdAt: text("created_at").notNull(),
+  cancelledAt: text("cancelled_at"),
+}, t => [index("approval_delegations_to").on(t.orgId, t.toUser)]);
+
+export const memberHires = sqliteTable("member_hires", {
+  orgId: text("org_id").notNull(),
+  userId: text("user_id").notNull(),
+  hireDate: text("hire_date").notNull(),
+}, t => [primaryKey({ columns: [t.orgId, t.userId] })]);

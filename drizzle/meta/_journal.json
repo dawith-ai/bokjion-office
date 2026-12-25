@@ -92,6 +92,13 @@
       "when": 1798100004000,
       "tag": "0012_onboarding_marks",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1798100005000,
+      "tag": "0013_delegations_hires",
+      "breakpoints": true
     }
   ]
 }
