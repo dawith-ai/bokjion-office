@@ -4,6 +4,8 @@ rem Opened inside the ZIP without extracting: say so in Korean (UTF-16 base64, s
 if not exist "%~dp0selfhost\install-windows.ps1" goto packed
 fltmc >nul 2>&1
 if %errorlevel% neq 0 goto elevate
+rem Started from PowerShell 7, its module path would hide the built-in commands of Windows PowerShell.
+set "PSModulePath="
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0selfhost\install-windows.ps1" %*
 set result=%errorlevel%
 echo.
