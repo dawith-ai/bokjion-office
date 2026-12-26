@@ -8,10 +8,10 @@ const backupLabels = {
   hr_month_closures: '근태 월 마감', metric_reviews: '성과 검토 기록', document_registrations: '문서번호 등록대장',
   document_shares: '참조·공람', audit_chain: '활동 기록 확인값', document_metric_links: '문서와 실적 연결',
   org_settings: '기관 설정', member_titles: '직위', onboarding_marks: '시작 안내 표시', approval_delegations: '대결자 지정', member_hires: '입사일', work_rosters: '근무표',
-  ledger_openings: '전년도 이월금', income_budgets: '세입 예산', member_stamps: '직원 도장', leave_notices: '연차 촉진 기록', calendar_events: '공용 일정', leave_details: '휴가 종류', leave_cancellations: '휴가 취소',
+  ledger_openings: '전년도 이월금', income_budgets: '세입 예산', member_stamps: '직원 도장', leave_notices: '연차 촉진 기록', calendar_events: '공용 일정', received_letters: '받은 공문', sent_letters: '공문 보낸 기록', announcements: '공지', announcement_reads: '공지 읽음 기록', leave_details: '휴가 종류', leave_cancellations: '휴가 취소',
 };
 // 이 표들이 생기기 전에 받은 백업에는 없을 수 있다. lib/backup.mjs와 같은 목록이다.
-const optionalBackupTables = ['document_registrations','hr_month_closures','invitation_departments','document_shares','audit_chain','document_metric_links','org_settings','member_titles','onboarding_marks','approval_delegations','member_hires','work_rosters','ledger_openings','income_budgets','member_stamps','leave_notices','calendar_events','leave_details','leave_cancellations'];
+const optionalBackupTables = ['document_registrations','hr_month_closures','invitation_departments','document_shares','audit_chain','document_metric_links','org_settings','member_titles','onboarding_marks','approval_delegations','member_hires','work_rosters','ledger_openings','income_budgets','member_stamps','leave_notices','calendar_events','leave_details','leave_cancellations','received_letters','sent_letters','announcements','announcement_reads'];
 
 function renderBackup(box) {
   box.innerHTML = migrationSection() + serverBackupPanel() + `

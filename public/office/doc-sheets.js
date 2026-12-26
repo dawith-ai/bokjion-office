@@ -153,6 +153,10 @@ const erpSheets={
   const gone=(data.modules?.hr||[]).filter(x=>x.doc_id===d.id&&x.cancel_status==='approved');
   return sheetHead(d,'휴가 신청서')+kv([['신청인',name(d.author_id)],['직위',memberTitle(d.author_id)||roles[data.members?.find(x=>x.user_id===d.author_id)?.role]||''],['소속',sheetDept(d.author_id)],['종류',r[3]||r[2]+'년 연차'],['시작',m[1]],['끝',m[2]],['쓰는 시간',sheetHours(+r[4])],['휴게시간',r[1]+'분'],...(many?[['쉬는 근무일',many[1]+'일 ('+many[2]+')',true]]:[]),['사유',reason.join('\n'),true],['문서번호',sheetNo(d),true],...(gone.length?[['취소된 날',gone.map(x=>dayLabel(x.work_date)).join(', ')+' (취소 결재 완료)',true]]:[])])+
    askLine('위와 같이 휴가를 신청합니다.',d,'신청인')+toOrg()},
+ '공문 접수':d=>{
+  const [,...rest]=letterBody(d).split('\n'),keys=['보낸 곳','문서번호','받은 날','받은 방법','처리 기한','담당자'],read=keys.map((k,i)=>after(rest[i],k+': '));if(read.some(x=>x===null))return null;
+  const memo=rest.slice(keys.length).join('\n');
+  return sheetHead(d,'공문 접수')+kv([['제목',d.title,true],['보낸 곳',read[0]],['보낸 곳 문서번호',read[1]],['받은 날',read[2]],['받은 방법',read[3]],['접수번호',sheetNo(d)],['접수한 사람',sheetWho(d.author_id)],['처리 기한',read[4]||'없음'],['담당자',read[5]]])+(memo?sheetBody(sheetPlain(memo),'메모'):'')+sheetFoot()},
  '휴가 취소 신청':(d,lines)=>{
   const [,from,time,days,...reason]=lines,origin=after(from,'원래 신청: '),t=/^(돌려받는 연차|취소하는 .+) (\d+)분$/.exec(time||''),day=/^취소하는 날 (\d+)일: (.+)$/.exec(days||'');if(origin===null||!t||!day)return null;
   return sheetHead(d,'휴가 취소 신청서')+kv([['신청인',name(d.author_id)],['소속',sheetDept(d.author_id)],['원래 신청',origin,true],['취소하는 날',day[1]+'일 ('+day[2]+')',true],[t[1],sheetHours(+t[2])],['문서번호',sheetNo(d)],['취소 사유',reason.join('\n'),true]])+askLine('위와 같이 승인된 휴가를 취소합니다.',d,'신청인')+toOrg()},
@@ -208,6 +212,11 @@ function splitTemplateBody(body){
  const m=text.startsWith(head)&&sheetTable.exec(text.slice(head.length));
  return m?{rows:sheetRows(m[1]),body:'DWDOC1:'+text.slice(head.length+m[0].length)}:{rows:[],body:text};
 }
+// 접수한 뒤 담당자나 기한을 바꾸면 종이와 한글 파일에도 바뀐 것이 나와야 한다. 여섯째와 일곱째 줄이 기한과 담당자다.
+function letterBody(d){
+ const l=d.kind==='공문 접수'&&d.letter;
+ return l?.handler_id?d.body.split('\n').map((x,i)=>i===5?'처리 기한: '+l.due_on:i===6?'담당자: '+name(l.handler_id):x).join('\n'):String(d.body??'');
+}
 function documentSheet(d){
  const erp=erpSheets[d.kind]?.(d,String(d.body??'').split('\n'));let inner=erp;
  if(!inner){
@@ -221,5 +230,5 @@ function documentSheet(d){
   const html=(extra.length?kv(extra.map(([k,v])=>[k,v==='—'?'':v,v.length>24||v.includes('\n')])):'')+(body||!form.rows.length&&!Object.keys(values).length?DawithEditor.bodyHtml(body):'');
   inner=kindSheets[d.kind]?.(d,values,html)??sheetHead(d,d.kind)+kv([...baseMeta(d),['제목',d.title||'제목 없음',true]])+sheetBody(html)+sheetFoot();
  }
- return '<article class="doc-print-sheet" data-sheet="'+esc(d.kind)+'">'+(['withdrawn','rejected'].includes(d.status)?'<p class="ds-void">'+(d.status==='withdrawn'?'회수한':'반려된')+' 문서입니다</p>':'')+inner+(d.id&&!certificateNames.includes(d.kind)?'<p class="doc-attachment-print"><b>붙임</b> <span data-attachment-print>확인 중</span></p>':'')+'</article>';
+ return '<article class="doc-print-sheet" data-sheet="'+esc(d.kind)+'">'+(['withdrawn','rejected'].includes(d.status)?'<p class="ds-void">'+(d.status==='withdrawn'?d.kind==='공문 접수'?'접수를 취소한':'회수한':'반려된')+' 문서입니다</p>':'')+inner+(d.id&&!certificateNames.includes(d.kind)?'<p class="doc-attachment-print"><b>붙임</b> <span data-attachment-print>확인 중</span></p>':'')+'</article>';
 }

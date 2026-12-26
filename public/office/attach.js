@@ -57,7 +57,7 @@ async function stageUpload(input){
  try{const files=await attachReady(picked);f.dataset.stage||=stageNew();for(const file of files)await attachmentRequest('upload',f.dataset.stage,'',file)}
  catch(e){problem=e.message}
  try{if(f.dataset.stage)await stageShow(f)}catch(e){problem||=e.message}
- wait.remove();busy=false;input.disabled=false;input.value='';say(problem||'파일을 붙였습니다. 결재를 요청하면 문서와 함께 올라갑니다.');
+ wait.remove();busy=false;input.disabled=false;input.value='';say(problem||'파일을 붙였습니다. 아직 올라간 것은 아닙니다. 아래 버튼까지 눌러야 함께 올라갑니다.');
 }
 async function stageRemove(b){
  const f=b.closest('form');if(busy||!f)return;busy=true;
@@ -68,8 +68,8 @@ const withFiles=(b,f)=>Number(f.dataset?.files)?{...b,files:{stage:f.dataset.sta
 // ---- 결재가 끝난 문서에 증빙 더하기 ----
 function lateFiles(d){
  const money=['지출 품의','지출 결의','수입 결의'].includes(d.kind);
- if(d.status!=='approved'||!money&&d.kind!=='휴가 신청'||!(d.author_id===data.user.id||data.role==='admin'||money&&data.role==='finance'))return '';
- return '<label class="attachment-picker">'+(money?'영수증·증빙 더 붙이기':'증빙 더 붙이기')+'<input type="file" multiple accept="'+attachAccept+'" data-late-input="'+esc(d.id)+'"></label><p class="muted">'+(money?'이체확인증처럼 나중에 받은 서류를 붙입니다. ':'병명이나 상담 내용이 적힌 서류는 붙이지 말고 결재한 분에게 직접 보여 주세요. ')+'붙인 기록은 이력에 남고, 잘못 붙인 파일은 관리자만 지울 수 있습니다.</p>';
+ if(d.status!=='approved'||!money&&!['휴가 신청','공문 접수'].includes(d.kind)||!(d.author_id===data.user.id||data.role==='admin'||money&&data.role==='finance'))return '';
+ return '<label class="attachment-picker">'+(money?'영수증·증빙 더 붙이기':d.kind==='공문 접수'?'파일 더 붙이기':'증빙 더 붙이기')+'<input type="file" multiple accept="'+attachAccept+'" data-late-input="'+esc(d.id)+'"></label><p class="muted">'+(money?'이체확인증처럼 나중에 받은 서류를 붙입니다. ':d.kind==='공문 접수'?'빠진 붙임이나 처리한 자료를 붙입니다. ':'병명이나 상담 내용이 적힌 서류는 붙이지 말고 결재한 분에게 직접 보여 주세요. ')+'붙인 기록은 이력에 남고, 잘못 붙인 파일은 관리자만 지울 수 있습니다.</p>';
 }
 async function lateUpload(input){
  const id=input.dataset.lateInput,picked=[...input.files];if(busy||!picked.length)return;

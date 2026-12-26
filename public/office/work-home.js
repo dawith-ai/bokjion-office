@@ -11,7 +11,7 @@ function homeTodos(){
  if(unread)out.push(['공람','읽지 않은 참조·공람 문서 '+unread+'건','열어 보면 확인한 시각이 남습니다',btn('목록 보기','doc-scope','shared')]);
  for(const w of data.metricLinks?.waiting||[])out.push(['실적 반영',w.title,'승인됐지만 사업 실적에 아직 더해지지 않은 값 '+w.count+'건',btn('열어서 반영','doc',w.doc_id)]);
  for(const d of (data.drafts||[]).slice(0,3))out.push(['쓰던 문서',d.title||'제목 없음',date(d.updated_at)+' 저장',btn('이어 쓰기','edit-draft',d.id)]);
- return [...out,...clockTodos(),...leaveNoticeTodos(),...hrTodos(),...serverBackupTodos()];
+ return [...out,...letterTodos(),...clockTodos(),...leaveNoticeTodos(),...hrTodos(),...serverBackupTodos()];
 }
 function homeProgress(docs){
  return docs.length?'<ul class="list">'+docs.slice(0,6).map(d=>{if(d.status==='rejected')return '<li><button class="doc" data-doc="'+esc(d.id)+'"><strong>'+esc(d.title)+'</strong><span class="status rejected">반려</span><span class="muted">열어서 까닭을 보고 고쳐 올려 주세요</span></button></li>';const n=d.approvers.length,now=d.approvers[d.step];return '<li><button class="doc" data-doc="'+esc(d.id)+'"><strong>'+esc(d.title)+'</strong><span class="progress" aria-hidden="true">'+d.approvers.map((_,i)=>'<i class="'+(i<d.step?'on':i===d.step?'now':'')+'"></i>').join('')+'</span><span class="muted">'+n+'단계 중 '+(d.step+1)+'단계 · '+esc(name(now))+'님이 볼 차례</span></button></li>'}).join('')+'</ul>':'<p class="empty">결재 중인 내 문서가 없습니다.</p>';
@@ -33,7 +33,7 @@ function renderWorkHome(box){
  box.innerHTML='<div class="home-top"><div><h1>'+day+'</h1><p>'+(todos.length?'처리할 일이 '+(todos.length-shown+Math.max(shown,waiting))+'건 있습니다.':'지금 처리할 일이 없습니다.')+'</p></div>'+
  (!orgModuleOn('hr')&&!open?'':'<div class="clock"><dl><div><dt>출근</dt><dd>'+time(rec?.check_in)+'</dd></div><div><dt>퇴근</dt><dd>'+time(rec?.check_out)+'</dd></div></dl>'+clockButtons()+'</div>')+'</div>'+
  (stale?'<p class="notice">'+dayLabel(open.work_date)+'에 출근한 뒤 퇴근 기록이 없습니다. 누르는 것을 잊었으면 <strong>오늘 출근하기</strong>를 누르세요. 그날 퇴근 시각은 정정 신청으로 고칩니다. 밤샘 근무가 이제 끝났으면 <strong>'+dayLabel(open.work_date)+' 근무 퇴근하기</strong>를 누르세요.</p>':'')+
- delegationNotices()+startGuide()+
+ delegationNotices()+homeAnnouncements()+startGuide()+
  '<div class="home-columns"><section class="panel"><div class="row"><h2>처리할 일</h2>'+(waiting>shown?'<button data-doc-scope="pending">결재 대기 전체 보기</button>':'')+'</div>'+
  (todos.length?'<ul class="list todo">'+todos.slice(0,12).map(([kind,title,meta,button])=>'<li><span class="todo-kind">'+kind+'</span><div><strong>'+esc(title)+'</strong><span class="muted">'+meta+'</span></div>'+button+'</li>').join('')+'</ul>':'<p class="empty">결재할 문서와 미뤄 둔 보고가 모두 끝났습니다.</p>')+'</section>'+
  '<div><section class="panel"><div class="row"><h2>내가 올린 문서</h2><button data-doc-scope="mine" class="doc-link">모두 보기</button></div>'+homeProgress(mine)+'</section>'+homeShortcuts()+newsSetting()+'</div></div>'+startGuideFooter();
