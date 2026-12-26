@@ -1,7 +1,7 @@
 /* 새 소식: 화면을 열어 둔 동안 1분마다 묻고, 쓰던 글을 건드리지 않게 알림 띠와 숫자만 바꾼다. */
 let newsSince='',newsOrg='',newsBusy=false,newsItems=[],newsSeen=new Set();
 const newsTitle=typeof document.title==='string'?document.title:'';
-const newsWords={turn:'결재할 문서가 왔습니다',approved:'결재가 끝났습니다',rejected:'문서가 반려되었습니다',shared:'참조·공람 문서가 왔습니다',leave:'연차 안내가 왔습니다'};
+const newsWords={turn:'결재할 문서가 왔습니다',approved:'결재가 끝났습니다',rejected:'문서가 반려되었습니다',shared:'참조·공람 문서가 왔습니다',leave:'연차 안내가 왔습니다',announce:'새 공지가 있습니다'};
 const newsDesktopKey='bokjion-desktop-news';
 const newsDesktopReady=()=>typeof Notification==='function'&&window.isSecureContext;
 const newsDesktopOn=()=>{try{return newsDesktopReady()&&Notification.permission==='granted'&&localStorage.getItem(newsDesktopKey)==='1'}catch{return false}};
@@ -35,10 +35,11 @@ function newsPaint(){
 function newsOpen(){
  const items=newsItems,x=items[0];if(!x||busy||!leaveComposer())return;
  newsItems=[];newsPaint();resetComposer();serverDocList=null;detailDoc=null;docQuery='';docStatus='';
- if(items.length===1&&x.kind!=='leave'){tab='docs';selected=x.id}
+ if(items.every(y=>y.kind==='announce')){tab='board';selected='';boardSaved()}
+ else if(items.length===1&&x.kind!=='leave'){tab='docs';selected=x.id}
  else if(items.every(y=>y.kind==='turn')){tab='docs';docScope='pending';selected=''}
  else{tab='home';selected=''}
- void load().then(()=>{if(items.length===1&&x.kind==='leave')void openLeaveNotice(x.id);window.scrollTo?.(0,0)});
+ void load().then(()=>{if(items.length===1&&x.kind==='leave')void openLeaveNotice(x.id);if(items.length===1&&x.kind==='announce')void openAnnouncement(x.id);window.scrollTo?.(0,0)});
 }
 function newsSetting(){
  if(!newsDesktopReady())return '';

@@ -157,3 +157,10 @@ test('an overtime request shows the week it leads to, and older requests still o
   has(sheet(doc('초과근무 신청', text('그 주 예상 근무 2580분\n'))), '43시간 (52시간까지 9시간 남음)');
   assert.ok(!sheet(doc('초과근무 신청', text(''))).includes('그 주 예상'));
 });
+
+test('a received letter shows who handles it now, not who did at first', () => {
+  const body = '공문 접수\n보낸 곳: 햇살구청\n문서번호: \n받은 날: 2026-12-24\n받은 방법: 이메일\n처리 기한: 2026-12-28\n담당자: 남도현\n메모';
+  has(sheet(doc('공문 접수', body)), '남도현', '12.\u00a028.', '메모');
+  const now = sheet(doc('공문 접수', body, { letter: { handler_id: 'b', due_on: '' } }));
+  assert.doesNotMatch(now, /남도현|12\.\u00a028/); has(now, '없음', run("name('b')"), '메모');
+});

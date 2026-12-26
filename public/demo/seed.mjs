@@ -110,6 +110,14 @@ export async function seed({ db, call, origin }) {
     facts({ '수신': '햇살고등학교장 (봉사활동 담당 선생님)', '공개 구분': '공개' }) + '<p>1. 귀 기관의 무궁한 발전을 기원합니다.</p><p>2. 우리 복지관은 겨울방학 동안 공부방 아동의 학습을 도울 청소년 자원봉사자를 모집합니다. 아래 내용을 학생들에게 안내해 주시기 바랍니다.</p><table><tbody><tr><th>활동 기간</th><td>방학 중 4주, 주 2회</td></tr><tr><th>모집 인원</th><td>10명</td></tr><tr><th>활동 내용</th><td>숙제 돕기, 보드게임 진행</td></tr></tbody></table><p>붙임  자원봉사 신청서 1부.  끝.</p>', [lead.id, admin.id]);
   await approve(lead, letter.id);
   await approve(admin, letter.id);
+  await post(staff, { action: 'letter_sent', docId: letter.id, sentOn: day, receiver: '햇살고등학교장', method: '이메일', note: '봉사 담당 선생님과 통화해 받은 것 확인' });
+  await post(admin, { action: 'org_settings_save', section: 'letterClerks', version: 5, value: [finance.id] });
+  for (const [title, sender, senderNo, method, due, handler, done] of [
+    ['동절기 시설 안전점검 결과 제출 요청', '햇살구청 복지정책과', '복지정책과-1204', '전자문서', 4, staff, ''],
+    ['사회복지시설 종사자 보수교육 안내', '햇살시사회복지협의회', '햇살사협-88', '이메일', 0, lead, '팀 회의에서 알리고 신청 대상 3명을 정함']]) {
+    const got = await post(finance, { action: 'letter_receive', title, sender, senderNo, receivedOn: day, method, dueOn: due ? later(due) : '', handlerId: handler.id, memo: '', approvers: [] });
+    if (done) await post(handler, { action: 'letter_done', docId: got.id, done: true, note: done });
+  }
   await write(lead, '사업 계획서', '새해 주민모임 "이웃 식탁" 운영 계획',
     facts({ '사업 기간': '3월 ~ 11월 (9개월)', '사업 대상': '혼자 사는 주민 24명', '장소': '1층 공유부엌', '예산': '2,160,000원 (후원금)' }) + '<h3>1. 사업 목적</h3><p>혼자 식사하는 주민이 한 달에 두 번 함께 음식을 만들고 나누며 이웃 관계를 만든다.</p><h3>2. 세부 추진 내용</h3><table><tbody><tr><th>내용</th><th>시기</th><th>횟수</th></tr><tr><td>참여자 모집과 사전 모임</td><td>3월</td><td>2회</td></tr><tr><td>이웃 식탁 운영</td><td>4~10월</td><td>14회</td></tr><tr><td>평가 모임</td><td>11월</td><td>1회</td></tr></tbody></table><h3>3. 기대 효과</h3><p>참여자 80% 이상이 새로 알게 된 이웃이 생겼다고 답한다.</p>', [admin.id]);
   // 연차는 올해 것만 부여했으므로 연말에는 올해 마지막 날로 신청한다.
@@ -127,6 +135,8 @@ export async function seed({ db, call, origin }) {
   const workday = count => { let days = 0; while (count) if (![0, 6].includes(new Date(later(++days)).getUTCDay())) count--; return later(days); };
   for (const [title, ahead, startTime, endTime, place] of [['전체 직원회의', 1, '10:00', '11:00', '2층 회의실'], ['경로식당 위생 점검', 2, '14:00', '', '경로식당'], ['겨울방학 공부방 여는 날', 4, '', '', '공부방']])
     await post(lead, { action: 'calendar_save', title, startDate: workday(ahead), startTime, endTime, place });
+  await post(admin, { action: 'announce_save', title: '겨울방학 기간 근무와 당번 안내', pinned: true, again: false,
+    body: '방학 동안 공부방은 오전 10시에 문을 엽니다.\n\n1. 공부방 당번은 9시 40분까지 출근해 주세요.\n2. 경로식당 배식은 11시 30분에 시작합니다.\n3. 눈이 많이 오면 단체 문자로 따로 알립니다.' });
   await post(admin, { action: 'leave_notice_send', round: 1, rows: [{ userId: staff2.id, minutes: 5 * 480 }] });
   await post(admin, { action: 'delegation_set', toUserId: lead.id, startDate: later(10), endDate: later(12), reason: '관장 연수' });
   return { org, projects, metrics, minutes: minutes.id, post, get, approve, day, month };

@@ -127,6 +127,13 @@
       "when": 1798500000000,
       "tag": "0017_leave_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798600000000,
+      "tag": "0018_letters_announcements",
+      "breakpoints": true
     }
   ]
 }
