@@ -91,7 +91,8 @@ test('attachments stay private, retain original bytes, enforce formats/limits an
   assert.equal(second.status,201);
   const large='a'.repeat(MAX_ATTACHMENT_BYTES);
   assert.equal((await upload('author',org,doc,'메모.txt',large)).status,201);
-  for(let i=4;i<=10;i++)assert.equal((await upload('author',org,doc,'추가'+i+'.txt','data')).status,201);
+  // 추가4는 한국어 Windows가 CP949로 저장한 '품목'이다.
+  for(let i=4;i<=10;i++)assert.equal((await upload('author',org,doc,'추가'+i+'.txt',i===4?new Uint8Array([0xc7,0xb0,0xb8,0xf1]):'data')).status,201);
   const eleventh=await upload('author',org,doc,'초과.txt','data');
   assert.equal(eleventh.status,409);
   assert.match((await eleventh.json()).error,/최대 10개, 합계 20MB/);

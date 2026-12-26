@@ -119,7 +119,7 @@ async function saveComposer(f,submit){if(busy)return;clearTimeout(saveTimer);let
  busy=true;const buttons=[...main.querySelectorAll('button')].filter(b=>!b.disabled);buttons.forEach(b=>b.disabled=true);const inputs=[...f.querySelectorAll('input,select,textarea')].filter(e=>!e.disabled);inputs.forEach(e=>e.disabled=true);const editor=f.querySelector('.doc-edit-area');editor?.setAttribute('contenteditable','false');
  try{
  if(saveFlight)await saveFlight;await persistComposer(v,true);
- if(submit){const result=await api({action:'submit_draft',id:editingDraft.id,version:editingDraft.version});rewriteDone(result.id,'document');const shared=await shareAfterSubmit(result.id,v.shares);resetComposer();tab='docs';selected=result.id;if(shared)say('결재를 요청했습니다.');await load();void openDocument(result.id,true)}
+ if(submit){const result=await api({action:'submit_draft',id:editingDraft.id,version:editingDraft.version});rewriteDone(result.id,'document');const shared=await shareAfterSubmit(result.id,v.shares);resetComposer();tab='docs';selected=result.id;await load();if(shared)say(sentWords(result.id));void openDocument(result.id,true)}
  else{say('임시저장되었습니다. 계속 작성할 수 있습니다.');await refreshAttachments(editingDraft.id,true)}
  }catch(e){saveStatus('저장 실패 · '+e.message);say((editingDraft?'최근 저장본이 유지됩니다. ':'')+e.message)}
  finally{busy=false;buttons.forEach(b=>b.disabled=false);inputs.forEach(e=>e.disabled=false);editor?.setAttribute('contenteditable','true')}

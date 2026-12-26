@@ -40,9 +40,23 @@ if ($Address -and $Address -notmatch '^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\
 
 Write-Host '1/5  Node.js 확인'
 $node = Find-Node
-if (-not $node -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+if (-not $node) {
   Write-Host '     Node.js를 설치합니다. 몇 분 걸릴 수 있습니다.'
-  & winget install --id OpenJS.NodeJS.LTS --exact --silent --accept-source-agreements --accept-package-agreements | Out-Null
+  $work = Join-Path ([IO.Path]::GetTempPath()) ('bokjion-' + [guid]::NewGuid())
+  try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $ProgressPreference = 'SilentlyContinue'    # 진행 막대를 그리면 내려받기가 몇 배 느려진다.
+    $cpu = 'x64'; if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { $cpu = 'arm64' }
+    New-Item -ItemType Directory $work | Out-Null
+    $site = 'https://nodejs.org/dist/latest-v24.x'
+    Invoke-WebRequest "$site/SHASUMS256.txt" -OutFile "$work\sums.txt" -UseBasicParsing
+    $line = (Select-String -Path "$work\sums.txt" -Pattern "^([0-9a-f]{64})\s+(node-v24[0-9.]*-$cpu\.msi)$").Matches[0]
+    Invoke-WebRequest "$site/$($line.Groups[2].Value)" -OutFile "$work\node.msi" -UseBasicParsing
+    if ((Get-FileHash "$work\node.msi" -Algorithm SHA256).Hash -ne $line.Groups[1].Value) { throw '받은 파일이 온전하지 않습니다.' }
+    $setup = Start-Process msiexec.exe -ArgumentList '/i', "`"$work\node.msi`"", '/qn', '/norestart' -Wait -PassThru
+    if ($setup.ExitCode -notin 0, 3010) { throw "설치 코드 $($setup.ExitCode)" }
+  } catch { Write-Host "     자동으로 설치하지 못했습니다: $($_.Exception.Message)" }
+  finally { Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue }
   $node = Find-Node
 }
 if (-not $node) { Stop-WithMessage '모든 사용자용 Node.js 24 이상이 필요합니다. https://nodejs.org/ko/download 에서 설치한 뒤 다시 실행해 주세요.' }
