@@ -55,3 +55,19 @@ jobs:
           sudo systemctl restart bokjion && sleep 3
           sudo /usr/local/bin/node tests/install-check.mjs verify /opt/bokjion/data
       - run: docker compose build
+  # 인증서는 진짜 서버에서만 나오므로 localhost의 자체 인증서로 확인한다.
+  install-cloud:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          # 안내대로 붙여넣어 공개된 버전을 설치한 뒤, 지금 코드로 업데이트한다.
+          cat install-cloud.sh | sudo sh -s -- https://localhost
+          check() { sudo NODE_EXTRA_CA_CERTS=/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt /usr/local/lib/bokjion/node tests/install-check.mjs "$1" /opt/bokjion/data https://localhost; }
+          check setup
+          sudo caddy trust
+          sudo sh install-cloud.sh | tee again.txt
+          grep -q '설치가 끝났습니다' again.txt
+          curl -fsS -o /dev/null https://localhost/auth/login
+          check verify
