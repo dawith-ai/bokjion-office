@@ -38,10 +38,13 @@ if (-not $identity.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrat
 $Address = $Address.TrimEnd('/').ToLowerInvariant()
 if ($Address -and $Address -notmatch '^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d+)?$' -or $Address -like '*:443') { Stop-WithMessage '주소는 https://office.example.org 처럼 넣어 주세요.' }
 
+if (-not [Environment]::Is64BitOperatingSystem) { Stop-WithMessage '32비트 Windows에는 설치할 수 없습니다. 64비트 Windows 컴퓨터를 쓰거나 docs/install-cloud.md의 빌린 서버 설치를 이용해 주세요.' }
+
 Write-Host '1/5  Node.js 확인'
 $node = Find-Node
 if (-not $node) {
   Write-Host '     Node.js를 설치합니다. 몇 분 걸릴 수 있습니다.'
+  $restart = $false
   $work = Join-Path ([IO.Path]::GetTempPath()) ('bokjion-' + [guid]::NewGuid())
   try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -55,14 +58,16 @@ if (-not $node) {
     if ((Get-FileHash "$work\node.msi" -Algorithm SHA256).Hash -ne $line.Groups[1].Value) { throw '받은 파일이 온전하지 않습니다.' }
     $setup = Start-Process msiexec.exe -ArgumentList '/i', "`"$work\node.msi`"", '/qn', '/norestart' -Wait -PassThru
     if ($setup.ExitCode -notin 0, 3010) { throw "설치 코드 $($setup.ExitCode)" }
+    $restart = $setup.ExitCode -eq 3010
   } catch { Write-Host "     자동으로 설치하지 못했습니다: $($_.Exception.Message)" }
   finally { Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue }
   $node = Find-Node
+  if (-not $node -and $restart) { Stop-WithMessage 'Node.js를 설치했습니다. 컴퓨터를 다시 시작한 뒤 install-windows.cmd를 한 번 더 실행해 주세요.' }
 }
 if (-not $node) { Stop-WithMessage '모든 사용자용 Node.js 24 이상이 필요합니다. https://nodejs.org/ko/download 에서 설치한 뒤 다시 실행해 주세요.' }
 
 Write-Host "2/5  $Target 에 복사"
-foreach ($part in $parts) { if (-not (Test-Path (Join-Path $source $part))) { Stop-WithMessage "$part 폴더가 없습니다. ZIP 파일의 압축을 모두 푼 뒤 다시 실행해 주세요." } }
+foreach ($part in $parts) { if (-not (Test-Path -LiteralPath (Join-Path $source $part))) { Stop-WithMessage "$part 폴더가 없습니다. ZIP 파일의 압축을 모두 푼 뒤 다시 실행해 주세요." } }
 $installed = Test-Path (Join-Path $Target 'selfhost\server.mjs')
 if ((Test-Path $Target) -and ((Get-Item $Target -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { Stop-WithMessage "$Target 이 다른 폴더로 연결되어 있습니다. 지운 뒤 다시 실행해 주세요." }
 if ((Test-Path $Target) -and -not $installed -and (Get-ChildItem $Target -Force | Select-Object -First 1)) {
@@ -84,19 +89,19 @@ Invoke-Checked icacls @($Target, '/setowner', '*S-1-5-32-544', '/T', '/C', '/Q')
 Invoke-Checked icacls @($Target, '/reset', '/T', '/C', '/Q')
 Invoke-Checked icacls @($Target, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', "${service}:(OI)(CI)RX")
 Invoke-Checked icacls @($data, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', "${service}:(OI)(CI)M")
-$same = (Resolve-Path $source).Path.TrimEnd('\') -eq (Resolve-Path $Target).Path.TrimEnd('\')
+$same = (Resolve-Path -LiteralPath $source).Path.TrimEnd('\') -eq (Resolve-Path $Target).Path.TrimEnd('\')
 if (-not $same) {
   foreach ($folder in $parts) {
     Invoke-Checked robocopy @((Join-Path $source $folder), (Join-Path $Target $folder), '/MIR', '/NFL', '/NDL', '/NJH', '/NJS', '/NP') 7
   }
-  foreach ($file in 'package.json', 'LICENSE') { Copy-Item (Join-Path $source $file) $Target -Force }
+  foreach ($file in 'package.json', 'LICENSE') { Copy-Item -LiteralPath (Join-Path $source $file) $Target -Force }
 }
 
 Write-Host '3/5  기관 자료 확인'
 # npm start로 쓰던 폴더에서 처음 설치하면 그 자료를 복사해 이어 쓴다. 원래 자료는 그대로 둔다.
 $moved = $false
-if (-not $same -and (Test-Path (Join-Path $source 'data\welfare.sqlite')) -and -not (Test-Path (Join-Path $data 'welfare.sqlite'))) {
-  Copy-Item (Join-Path $source 'data\*') $data -Recurse -Force
+if (-not $same -and (Test-Path -LiteralPath (Join-Path $source 'data\welfare.sqlite')) -and -not (Test-Path (Join-Path $data 'welfare.sqlite'))) {
+  Get-ChildItem -LiteralPath (Join-Path $source 'data') -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName $data -Recurse -Force }
   $moved = $true
   Write-Host '     이 폴더에서 쓰던 기관 자료를 복사했습니다.'
 }

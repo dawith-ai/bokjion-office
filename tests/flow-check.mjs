@@ -47,7 +47,8 @@ try {
   await staff.locator('#office-nav [data-tab=write]').click(); await staff.settle(); await staff.fill('#title', '물품 구입 건의'); await staff.click('.doc-edit-area'); await staff.keyboard.type('사무용품을 삽니다.');
   await staff.locator('[data-approver="0"]').selectOption({ label: (await staff.locator('[data-approver="0"] option').allInnerTexts()).find(x => x.includes('김관리')) });
   // 한국어 Windows의 엑셀이 저장한 CSV(CP949): "품목,금액 / 종이,1000"
-  await staff.setInputFiles('[data-attachment-input]', { name: '구입 목록.csv', mimeType: 'text/csv', buffer: Buffer.from([0xc7, 0xb0, 0xb8, 0xf1, 0x2c, 0xb1, 0xdd, 0xbe, 0xd7, 13, 10, 0xc1, 0xbe, 0xc0, 0xcc, 0x2c, 0x31, 0x30, 0x30, 0x30]) });
+  const csv = Buffer.from([0xc7, 0xb0, 0xb8, 0xf1, 0x2c, 0xb1, 0xdd, 0xbe, 0xd7, 13, 10, 0xc1, 0xbe, 0xc0, 0xcc, 0x2c, 0x31, 0x30, 0x30, 0x30]);
+  await staff.setInputFiles('[data-attachment-input]', { name: '구입 목록.csv', mimeType: 'text/csv', buffer: csv });
   await staff.locator('[data-attachment-list]', { hasText: '구입 목록.csv' }).waitFor(); must(true, '엑셀 CSV를 붙임'); await staff.shot('write');
   await staff.click('form[data-action=compose_document] button[type=submit]'); await staff.waitForFunction(() => tab === 'docs' && selected && !busy);
   must(/김관리.*결재할 차례/.test(await staff.textContent('#notice')), '누가 결재할 차례인지 알림', await staff.textContent('#notice'));
@@ -55,10 +56,15 @@ try {
   await boss.reload(); await boss.settle(); await boss.menu('home'); await boss.locator('.todo [data-doc]', { hasText: /./ }).first().click(); await boss.waitForSelector('.doc-decide'); await boss.shot('decide');
   const [file] = await Promise.all([boss.waitForEvent('download'), boss.locator('.attachment-list a[download]').first().click()]);
   must(file.suggestedFilename() === '구입 목록.csv', '한글 이름 그대로 내려받음', file.suggestedFilename());
+  must(readFileSync(await file.path()).equals(csv), '붙인 파일이 한 글자도 바뀌지 않음');
   await boss.click('[data-decision=approve]'); await boss.waitForFunction(() => !document.querySelector('.doc-decide') && !busy); await boss.shot('approved', true);
 
   await staff.reload(); await staff.settle(); must(/결재 완료/.test(await staff.innerText('main')), '직원에게 결재 완료로 보임');
-  const paper = await staff.pdf({ format: 'A4' }); must(paper.length > 5000, '인쇄(PDF)'); (await import('node:fs')).writeFileSync(join(shots, 'print.pdf'), paper);
+  await staff.waitForSelector('.doc-print-sheet');
+  await staff.pdf({ format: 'A4', path: join(shots, 'print.pdf') }); await staff.emulateMedia({ media: 'print' });
+  const sheet = staff.locator('.doc-print-sheet').first(), printed = await sheet.innerText();
+  must(/물품 구입 건의/.test(printed) && /사무용품을 삽니다/.test(printed) && /김관리/.test(printed) && await sheet.locator('img[src^="data:image"]').first().isVisible() && !await staff.locator('header').first().isVisible(), '인쇄하면 제목, 본문, 결재란, 로고만 나옴', printed.slice(0, 300));
+  await staff.emulateMedia({ media: null });
 
   // 1366x768 노트북을 100%, 125%, 150%로 쓸 때의 크기
   for (const [width, height] of [[1366, 625], [1093, 500], [911, 417]]) for (const tab of await boss.evaluate(() => navGroups().flatMap(g => g[1].map(x => x[0])))) {
