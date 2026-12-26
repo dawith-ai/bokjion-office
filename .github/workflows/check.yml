@@ -29,7 +29,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'; $env:BOKJION_CHECK = '1'
-          function Must($ok, $what) { if (-not $ok) { throw "실패: $what" }; "확인: $what" }
+          function Must($ok, $what) { if (-not $ok) { throw "실패: $what (코드 $LASTEXITCODE)" }; "확인: $what" }
           chcp 949 | Out-Null
           $zip = New-Item -ItemType Directory "$env:USERPROFILE\Downloads\압축 안 푼 폴더"
           Copy-Item install-windows.cmd $zip; & "$zip\install-windows.cmd"; Must ($LASTEXITCODE -eq 3) '압축을 풀지 않으면 알아차림'
