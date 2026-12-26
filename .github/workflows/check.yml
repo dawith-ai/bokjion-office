@@ -21,25 +21,35 @@ jobs:
       - run: node scripts/build-demo.mjs
   install-windows:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version: 24 }
-      # 실제 사용자와 같은 Windows PowerShell 5.1로 실행한다.
-      - name: Install, sign up, update, restart
-        shell: powershell
+      # 처음 받은 사람처럼: 한글과 기호가 든 폴더, Node.js가 없는 컴퓨터. Windows 자체는 영어판이고 허용 창은 거치지 않는다. 설치 파일은 Windows PowerShell 5.1을 부른다.
+      - name: Install by double-click file, follow the first day in Edge, update, restart
+        shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
-          function Install { powershell -NoProfile -ExecutionPolicy Bypass -File selfhost\install-windows.ps1 -NoBrowser; if ($LASTEXITCODE) { throw 'install failed' } }
-          Install
-          node tests/install-check.mjs setup C:\bokjion\data
-          if ($LASTEXITCODE) { throw 'setup failed' }
-          Install
+          $ErrorActionPreference = 'Stop'; $env:BOKJION_CHECK = '1'
+          function Must($ok, $what) { if (-not $ok) { throw "실패: $what (코드 $LASTEXITCODE)" }; "확인: $what" }
+          chcp 949 | Out-Null; [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object DisplayName -eq 'Node.js' | ForEach-Object { Start-Process msiexec.exe "/x $($_.PSChildName) /qn /norestart" -Wait }
+          Must (-not (Test-Path "$env:ProgramFiles\nodejs\node.exe")) '시작할 때 Node.js 없음'
+          $zip = New-Item -ItemType Directory "$env:USERPROFILE\Downloads\압축 안 푼 폴더"
+          Copy-Item install-windows.cmd $zip; $said = (& "$zip\install-windows.cmd") -join ' '; Must ($LASTEXITCODE -eq 3 -and $said -match '압축을 먼저 풀어') '압축을 풀지 않으면 알아차림'
+          $app = "$env:USERPROFILE\Downloads\복지온 (1) [업무] & 김씨's 100% 자료!\bokjion-office-main"; [IO.Directory]::CreateDirectory($app) | Out-Null
+          robocopy . $app /E /NFL /NDL /NJH /NJS /NP | Out-Null
+          & "$app\install-windows.cmd" -NoBrowser; Must ($LASTEXITCODE -eq 0) '설치'
+          $node = "$env:ProgramFiles\nodejs\node.exe"; Must ([int]((& $node --version) -replace '^v(\d+).*', '$1') -ge 24) 'Node.js 24 설치'
+          Must (Test-Path -LiteralPath "$env:PUBLIC\Desktop\복지온.url") '바탕 화면 바로가기'
+          $tool = New-Item -ItemType Directory "$env:RUNNER_TEMP\tool"; $env:Path = "$env:ProgramFiles\nodejs;$env:Path"; npm install --prefix $tool --silent --no-save playwright-core@1; Must ($LASTEXITCODE -eq 0) '검사 도구'
+          $env:PLAYWRIGHT_AT = $tool; $env:BROWSER = 'msedge'
+          & $node tests/flow-check.mjs http://127.0.0.1:8080 C:\bokjion\data\setup-code.txt "$env:RUNNER_TEMP\shots"; Must ($LASTEXITCODE -eq 0) '엣지에서 첫날 순서'
+          & "$app\install-windows.cmd" -NoBrowser; Must ($LASTEXITCODE -eq 0) '업데이트'
           Stop-ScheduledTask bokjion; Start-Sleep 2; Start-ScheduledTask bokjion; Start-Sleep 4
-          node tests/install-check.mjs verify C:\bokjion\data
-          if ($LASTEXITCODE) { throw 'verify failed' }
+          & $node tests/install-check.mjs verify C:\bokjion\data; Must ($LASTEXITCODE -eq 0) '업데이트와 다시 시작 뒤 자료'
           icacls C:\bokjion\data
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: windows-edge, path: "${{ runner.temp }}/shots", retention-days: 7 }
   install-linux:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -64,8 +74,11 @@ jobs:
       - run: |
           # 안내대로 붙여넣어 공개된 버전을 설치한 뒤, 지금 코드로 업데이트한다.
           cat install-cloud.sh | sudo sh -s -- https://localhost
+          sudo sh install-cloud.sh
           check() { sudo NODE_EXTRA_CA_CERTS=/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt /usr/local/lib/bokjion/node tests/install-check.mjs "$1" /opt/bokjion/data https://localhost; }
-          check setup
+          npm install --prefix "$RUNNER_TEMP/tool" --silent --no-save playwright-core@1
+          sudo install -m 644 /opt/bokjion/data/setup-code.txt "$RUNNER_TEMP/code"
+          PLAYWRIGHT_AT="$RUNNER_TEMP/tool" /usr/local/lib/bokjion/node tests/flow-check.mjs https://localhost "$RUNNER_TEMP/code" "$RUNNER_TEMP/shots"
           sudo caddy trust
           sudo sh install-cloud.sh | tee again.txt
           grep -q '설치가 끝났습니다' again.txt
