@@ -17,7 +17,7 @@ function orgWorkTab(s){
  orgPanel('직원별 근무시간','시간제이거나 요일이 다른 직원만 넣으세요. 주간 근무시간과 연차를 이 시간으로 계산합니다.','memberHours',
   own.map(ownRow).join('')+ownRow(null,own.length)+'<p class="muted">시간제 직원의 연차는 근무시간에 비례합니다. 1주 15시간 미만이면 0일로 계산합니다.</p>','직원별 시간 저장')+
  orgPanel('쉬는 날','공휴일과 기관이 정한 휴무일입니다. 이 날은 정해진 근무가 없는 것으로 봅니다. 교대 근무자는 근무표를 따릅니다.','holidays',
-  '<label>한 줄에 하루씩<textarea name="holidays" rows="6" placeholder="2027-01-01 새해 첫날&#10;2027-05-03 개관기념일">'+esc(s.holidays.map(x=>x.date+' '+x.name).join('\n'))+'</textarea></label>','쉬는 날 저장')+
+  '<label>한 줄에 하루씩<textarea name="holidays" rows="6" placeholder="2027-01-01 새해 첫날&#10;2027-05-03 개관기념일">'+esc(s.holidays.map(x=>x.date+' '+x.name).join('\n'))+'</textarea></label>'+holidayFill(),'쉬는 날 저장')+
  orgPanel('주간 근무 한도','한 주 근무가 한도에 가까워지면 홈과 초과근무 신청서에 알립니다. 신청을 막지는 않습니다.','workLimit',
   orgCheck('on','주간 한도를 알립니다',l.on,'직원 5명 미만 기관에는 1주 52시간 한도가 적용되지 않아 꺼도 됩니다.')+'<div class="form-grid"><label>한도(시간)<input type="number" name="hours" min="10" max="52" step="1" inputmode="numeric" required value="'+esc(l.hours)+'"></label><label>몇 시간 전부터 알릴지<input type="number" name="warnHours" min="0" max="12" step="1" inputmode="numeric" required value="'+esc(l.warnHours)+'"></label></div>','주간 한도 저장')+
  orgPanel('연차 기준','입사일로 연차를 계산할 때 씁니다. 이미 부여한 일수는 그대로 둡니다.','leaveRule',
