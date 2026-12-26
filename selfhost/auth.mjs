@@ -244,6 +244,7 @@ export function authService(sqlite, secure) {
 
   return {
     startSession,
+    session: sessionHash,
     user(cookie) {
       const hash = sessionHash(cookie);
       if (!hash) return null;

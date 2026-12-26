@@ -95,7 +95,7 @@ function office(t) {
   const db = officeAdapter(sqlite);
   const request = async (who, init, o) => { const r = await processOffice(new Request('https://t.local/api/office?org=' + o, init), db, { id: who, email: who + '@example.org', name: who }); return [r.status, await r.json()]; };
   const call = async (who, b, status = 200, o = org) => { const [got, body] = await request(who, { method: 'POST', headers: { origin: 'https://t.local', 'content-type': 'application/json' }, body: JSON.stringify(b) }, o); assert.equal(got, status, JSON.stringify([b.action, body])); return body; };
-  return { run, get, call, view: async who => (await request(who, {}, org))[1] };
+  return { run, get, call, raw: (who, query) => request(who, {}, org + query), view: async who => (await request(who, {}, org))[1] };
 }
 
 test('payroll goes from rates to a confirmed slip only its owner can open', async t => {
@@ -132,13 +132,15 @@ test('payroll goes from rates to a confirmed slip only its owner can open', asyn
   await o.call('money', { action: 'pay_confirm', month, version: 2 }, 409);
   await o.call('money', { action: 'pay_confirm', month, version: 3 });
 
+  const news = async who => { const [, body] = await o.raw(who, '&notices=1&since=2026-01-01T00:00:00.000Z'); return body.items.filter(x => x.kind === 'pay').map(x => x.title); };
+  assert.deepEqual(await news('worker'), ['2026년 9월 급여명세서']); assert.deepEqual(await news('boss'), []);
   // 확정하면 고칠 수 없고, 본인 것만 보이고, 읽은 때가 남는다.
   await o.call('money', { action: 'pay_slip_save', month, userId: 'worker', version: 3, input }, 409); await make(4, 409);
   await o.call('money', { action: 'pay_slip_delete', month, userId: 'worker', version: 3 }, 409);
   assert.throws(() => o.run("UPDATE pay_slips SET body='{}'"), /PAY_MONTH_CONFIRMED/);
   const mine = await o.call('worker', { action: 'pay_mine', month, userId: 'lead' });
   assert.equal(mine.userId, 'worker'); assert.equal(amounts(mine.body.pay).기본급, 2600000);
-  assert.equal((await o.view('worker')).payroll.manager, false); assert.ok((await o.view('worker')).payroll.mine[0].read_at); assert.equal((await o.view('lead')).payroll.mine[0].read_at, null);
+  assert.equal((await o.view('worker')).payroll.manager, false); assert.ok((await o.view('worker')).payroll.mine[0].read_at); assert.deepEqual(await news('worker'), []); assert.equal((await o.view('lead')).payroll.mine[0].read_at, null);
   await o.call('boss', { action: 'pay_mine', month }, 404); await o.call('alien', { action: 'pay_read', month }, 403);
   await save('worker', { base: 2700000 }, 200, 2); r = await read('money'); assert.equal(slip('worker').changed, false, '확정한 달은 그때 금액 그대로다');
 
