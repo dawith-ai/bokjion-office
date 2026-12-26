@@ -382,3 +382,10 @@ body:has(.layout) .office-footer{padding-left:calc(var(--side) + 32px)}
 @media print{.book .doc-link{color:inherit;font-weight:400;text-decoration:none;min-height:0}}
 [data-letter-panel] p{overflow-wrap:anywhere}[data-letter-panel] .workform{margin-top:10px}
 .board-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;max-width:70ch}.board-view:focus{outline:none}.board-view ul{margin:8px 0;padding-left:20px}
+.sub-details{border-top:1px solid var(--line)}.sub-details>summary{padding:12px 0;cursor:pointer;font-weight:600}.sub-details:first-of-type{border-top:0}
+.inline-form{white-space:normal;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;margin:0}.inline-form label{display:block;margin:0;flex:1 1 200px;min-width:0;max-width:320px}.inline-form label input{width:100%;min-width:0;margin-bottom:0}td .inline-form{min-width:320px}.inline-form label input{display:block}td .inline-form:not(:has(label)){min-width:0}.work-details h3{margin-top:22px}
+label.check{display:flex;align-items:center;gap:8px}label.check input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--brand)}
+.ok-note{margin:0 0 14px;color:var(--brand-dark);font-weight:600}.book-loose{margin:0 0 20px}.book-loose td small{display:block;color:var(--ink-2)}
+.code-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:6px 16px;align-items:center;margin:0;padding:8px 0;border-bottom:1px solid var(--line)}.code-row span{overflow-wrap:anywhere}.code-row small{color:var(--stop)}.code-row select{margin:0}
+.statutory tbody{break-inside:avoid}.statutory tbody.sum :is(td,th){background:#f3f5f2;font-weight:650;print-color-adjust:exact;-webkit-print-color-adjust:exact}.statutory td[rowspan]{white-space:normal}
+@media(max-width:700px){.code-row{grid-template-columns:1fr}.ds-table.statutory{min-width:820px}}

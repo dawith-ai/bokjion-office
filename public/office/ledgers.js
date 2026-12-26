@@ -9,12 +9,12 @@ function ledgerSection(){
  if(ledgerData&&(ledgerData.org!==org||ledgerData.year!==fiscalYear)){ledgerData=null;ledgerMonth=null;ledgerFund=''}
  ledgerMonth??=fiscalYear===Number(koreaToday().slice(0,4))?Number(koreaToday().slice(5,7)):0;
  return '<section class="panel" data-ledger><h2>회계 장부</h2><p class="muted">지급·수납을 확인한 기록으로 장부를 만듭니다. '+fiscalYear+'년 기관 전체 자료이며, 위에서 고른 사업과는 관계없습니다.</p>'+
-  '<div class="subtabs" role="group" aria-label="장부 종류">'+Object.entries(ledgerKinds).map(([k,v])=>'<button type="button" data-ledger-kind="'+k+'" aria-pressed="'+(k===ledgerKind)+'">'+v+'</button>').join('')+'</div>'+
+  '<div class="subtabs" role="group" aria-label="장부 종류">'+Object.entries({...ledgerKinds,...bookKinds}).map(([k,v])=>'<button type="button" data-ledger-kind="'+k+'" aria-pressed="'+(k===ledgerKind)+'">'+v+'</button>').join('')+'</div>'+
   '<div class="filterbar"><label>기간<select data-ledger-month>'+orgOption(0,'한 해 전체',!ledgerMonth)+Array.from({length:12},(_,i)=>orgOption(i+1,(i+1)+'월',i+1===ledgerMonth)).join('')+'</select></label><label>재원<select data-ledger-fund><option value="">전체 재원</option></select></label>'+
   '<button type="button" data-ledger-print>인쇄·PDF</button><button type="button" data-ledger-xlsx>엑셀 저장</button></div>'+
   '<div data-ledger-note></div><div data-ledger-result aria-live="polite" aria-busy="true"><p class="muted">장부를 불러오는 중입니다.</p></div></section>'+
   boxDetails(ledgerCarry+' 넣기','<div data-ledger-openings><p class="muted">불러오는 중입니다.</p></div>')+
-  boxDetails('세입 예산 넣기','<div data-ledger-income><p class="muted">불러오는 중입니다.</p></div>');
+  boxDetails('세입 예산 넣기','<div data-ledger-income><p class="muted">불러오는 중입니다.</p></div>')+treasurySection();
 }
 async function ledgerLoad(){
  const box=main.querySelector('[data-ledger]');if(!box)return;
@@ -27,9 +27,10 @@ async function ledgerLoad(){
 }
 function ledgerPaint(box){
  const r=ledgerData,fund=box.querySelector('[data-ledger-fund]'),target=box.querySelector('[data-ledger-result]');
+ const extra=!!bookKinds[ledgerKind];fund.disabled=extra;box.querySelector('[data-ledger-month]').disabled=extra&&bookKinds[ledgerKind].yearly;
  fund.innerHTML=orgOption('','전체 재원',!ledgerFund)+r.funds.map(x=>orgOption(x,x,x===ledgerFund)).join('');
- target.innerHTML=ledgerSheet(r,ledgerKind);target.setAttribute('aria-busy','false');
- box.querySelector('[data-ledger-note]').innerHTML=ledgerNote(r);
+ if(extra)void bookLoad(box);else{target.innerHTML=ledgerSheet(r,ledgerKind);target.setAttribute('aria-busy','false')}
+ box.querySelector('[data-ledger-note]').innerHTML=extra?'':ledgerNote(r);
  const openings=main.querySelector('[data-ledger-openings]'),income=main.querySelector('[data-ledger-income]');
  // 넣던 값이 지워지지 않게 화면을 새로 그렸을 때만 입력 칸을 만든다.
  if(!openings.dataset.ready){openings.innerHTML=orgModuleOn('accounting')?ledgerOpeningForm(r):moduleOffNote;openings.dataset.ready='1'}
@@ -67,7 +68,7 @@ function ledgerSettlement(r){
  const s=r.settlement,part=(title,x,left)=>'<h4>'+title+'</h4>'+ledgerTable([['재원'],['과목'],['예산액',1],['결산액',1],[left,1]],
   [...x.rows.map(y=>[[esc(y.fund),esc(y.account),won(y.budget),won(y.actual),won(y.left)]]),[['합계','',won(x.total.budget),won(x.total.actual),won(x.total.left)],'sum']]);
  return part('세입',s.income,'증감')+part('세출',s.expense,'남은 예산')+'<div class="ds-figures">'+[['세입 결산액',s.income.total.actual],['세출 결산액',s.expense.total.actual],['차인잔액',s.left]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+won(v)+'</strong></div>').join('')+'</div>'+
-  '<p class="ds-fine">차인잔액은 세입에서 세출을 뺀 돈입니다. 통장 잔액과 맞는지 확인하세요. 관·항·목 서식의 법정 결산서는 이 자료를 보고 따로 만들어야 합니다.</p>';
+  '<p class="ds-fine">차인잔액은 세입에서 세출을 뺀 돈입니다. 통장 잔액과 맞는지 확인하세요. 관·항·목으로 나눈 결산서는 위의 "법정 결산서"에 있습니다.</p>';
 }
 function ledgerWorkbook(r){
  const n=v=>{const x=Number(v);return Number.isSafeInteger(x)?x:String(v)},no=e=>e.registration_number?docNo(e.registration_number).replace(/\u00a0/g,' '):'';
@@ -127,7 +128,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||busy)return;const d=b.dataset;
  if(d.ledgerKind){ledgerKind=d.ledgerKind;for(const x of main.querySelectorAll('[data-ledger-kind]'))x.setAttribute('aria-pressed',String(x===b));if(ledgerData)ledgerPaint(main.querySelector('[data-ledger]'))}
  else if('ledgerRetry'in d)void ledgerLoad();
- else if('ledgerPrint'in d){if(ledgerData)printDawithDocument()}
- else if('ledgerXlsx'in d)void ledgerExcel();
+ else if('ledgerPrint'in d){if(ledgerData&&main.querySelector('[data-ledger-result] .doc-print-sheet'))printDawithDocument();else say('인쇄할 장부가 아직 없습니다.')}
+ else if('ledgerXlsx'in d)void(bookKinds[ledgerKind]?bookExcel():ledgerExcel());
  else if('ledgerFill'in d){for(const x of b.form.querySelectorAll('[data-ledger-last]')){const input=b.form.elements['amount'+x.dataset.ledgerLast];if(!input.value&&Number(x.dataset.amount)>0)input.value=x.dataset.amount}say('저장을 눌러야 반영됩니다.')}
 });

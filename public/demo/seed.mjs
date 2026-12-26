@@ -88,17 +88,23 @@ export async function seed({ db, call, origin }) {
   await post(finance, { action: 'ledger_opening_save', year, before: [], rows: [{ fund: '보조금', amount: 1250000 }, { fund: '후원금', amount: 830000 }] });
   await post(finance, { action: 'income_budget_save', year, before: [], rows: [{ fund: '보조금', account: '전년도 이월금', amount: 1250000 }, { fund: '보조금', account: '보조금 수입', amount: 74350000 },
     { fund: '후원금', account: '전년도 이월금', amount: 830000 }, { fund: '후원금', account: '후원금 수입', amount: 7570000 }] });
+  // 통장 두 개와 거래처, 법정 결산서 과목 짝
+  for (const [name, bank, number, fund] of [['보조금 통장', '햇살은행', '000-12-345678', '보조금'], ['후원금 통장', '햇살은행', '000-12-987654', '후원금']]) await post(finance, { action: 'bank_save', name, bank, number, fund });
+  const banks = Object.fromEntries((await get(finance)).treasury.banks.map(x => [x.fund, x.id]));
+  for (const [fund, amount] of [['보조금', 1250000], ['후원금', 830000]]) await post(finance, { action: 'bank_opening_save', year, bankId: banks[fund], amount, before: '' });
+  for (const p of [{ name: '햇살서점', bizNo: '1234567891', owner: '한책방', bank: '햇살은행', number: '000-55-112233', holder: '햇살서점' }, { name: '햇살상인회', donorKind: '민간단체', note: '해마다 12월에 후원' }, { name: '햇살구청', donorKind: '' }]) await post(finance, { action: 'party_save', ...p });
   for (const [code, fund, account, amount, party, title] of [['S01', '보조금', '보조금 수입', 18900000, '햇살구청', '4분기 운영 보조금'], ['S01', '후원금', '후원금 수입', 1500000, '햇살상인회', '경로식당 후원금']]) {
     const income = await post(finance, { action: 'income_resolve', projectId: projects[code], receiptRef: year + '-' + account, party, plannedDate: day, account, fund, amount, title, reason: '입금 내역을 확인했습니다.', approvers: [admin.id] });
     await approve(admin, income.id);
-    await post(finance, { action: 'income_receive', resolutionId: income.id, settlementDate: day });
+    await post(finance, { action: 'income_receive', resolutionId: income.id, settlementDate: day, bankId: banks[fund] });
   }
   const books = await spend(staff2, 'S02사업비 / 프로그램비보조금', 412000, '공부방 학습 교재 구입', '학년별 교재 15권입니다.', [lead.id]);
   await approve(lead, books.id);
   const { id: expenseId } = (await get(finance)).modules.expenses.find(e => e.doc_id === books.id);
   const paid = await post(finance, { action: 'expense_resolve', expenseId, party: '햇살서점', approvers: [admin.id] });
   await approve(admin, paid.id);
-  await post(finance, { action: 'expense_pay', id: expenseId, resolutionId: paid.id, settlementDate: day });
+  await post(finance, { action: 'expense_pay', id: expenseId, resolutionId: paid.id, settlementDate: day, bankId: banks['보조금'] });
+  await post(finance, { action: 'statutory_save', version: 0, chart: 'center', funds: [{ fund: '보조금', class: 'grant' }, { fund: '후원금', class: 'gift' }], codes: [['income', '보조금 수입', '313'], ['income', '후원금 수입', '412'], ...['사업비 / 급식비', '사업비 / 프로그램비', '사업비 / 강사비', '사업비 / 회의비'].map(x => ['expense', x, '311'])].map(([type, account, code]) => ({ type, account, code })) });
 
   const write = (person, kind, title, html, approvers) => post(person, { action: 'create_doc', kind, title, body: 'DWDOC1:' + html, approvers });
   const facts = values => '<table><tbody>' + Object.entries(values).map(([k, v]) => '<tr><th>' + k + '</th><td>' + v + '</td></tr>').join('') + '</tbody></table>';

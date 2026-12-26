@@ -27,12 +27,12 @@ function renderAccounting(box){
   const filters=yearProjectFilters();
   const resolve=!orgModuleOn('accounting')&&!ready.length?moduleOffNote:ready.length?form('expense_resolve',
     choice('승인된 미지급 품의','expenseId',ready.map(x=>[x.id,x.expense_date+' · '+x.title+' · '+bName(x.line_id)+' · '+money(x.amount)]))+
-    field('지급처','party','maxlength="100"')+fileBox('영수증·세금계산서 붙이기 (선택)','아직 받지 않았으면 결재가 끝난 뒤 이 결의서를 열어 붙일 수 있습니다.')+approverFields(),'지출 결의 결재 요청'):
+    partyField('지급처')+fileBox('영수증·세금계산서 붙이기 (선택)','아직 받지 않았으면 결재가 끝난 뒤 이 결의서를 열어 붙일 수 있습니다.')+approverFields(),'지출 결의 결재 요청'):
     '<p class="muted">지출 결의를 작성할 미지급 승인 품의가 없습니다.</p>'+btn('지출 품의 작성 화면','tab','budget');
   const receive=!orgModuleOn('accounting')?moduleOffNote:p.length?form('income_resolve',
     '<div class="form-grid">'+choice('사업','projectId',p.map(x=>[x.id,x.code+' · '+x.name]))+
     field('수입 증빙 번호 (기관 내 고유)','receiptRef','maxlength="80"')+
-    field('납입처','party','maxlength="100"')+field('수납 예정일','plannedDate',dates)+
+    partyField('납입처')+field('수납 예정일','plannedDate',dates)+
     field('수입 과목','account','maxlength="100" placeholder="후원금 수입"')+field('재원','fund','maxlength="80"')+
     field('금액 (원)','amount','type="number" min="1" max="1000000000000"')+field('제목','title','maxlength="150"')+
     '</div>'+area('수입 내용','reason')+fileBox('입금 증빙 붙이기 (선택)','입금 내역, 보조금 교부 통지서 같은 서류입니다.')+approverFields(),'수입 결의 결재 요청'):
@@ -46,7 +46,7 @@ function renderAccounting(box){
     return form(x.expense_id?'expense_pay':'income_receive',
       '<input type="hidden" name="resolutionId" value="'+esc(x.doc_id)+'">'+
       (x.expense_id?'<input type="hidden" name="id" value="'+esc(x.expense_id)+'">':'')+
-      field('실제 '+label+'일','settlementDate','type="date" min="'+fiscalYear+'-01-01" max="'+max+'" value="'+max+'"'),
+      field('실제 '+label+'일','settlementDate','type="date" min="'+fiscalYear+'-01-01" max="'+max+'" value="'+max+'"')+bankPick(x),
       label+' 확인·분개');
   }
   const subject=x=>docLink(x.doc_id,x.title);
@@ -88,7 +88,7 @@ function renderAccounting(box){
   box.querySelectorAll('form[data-action="expense_pay"],form[data-action="income_receive"]').forEach(f=>{
     f.addEventListener('submit',event=>{
       const x=rows.find(r=>r.doc_id===f.elements.resolutionId.value);
-      if(!confirm(x.party+' · '+money(x.amount)+' · '+f.elements.settlementDate.value+'\n실제 '+(x.expense_id?'지급':'수납')+'을 확인하고 분개하시겠습니까? 기록은 취소할 수 없습니다.')){
+      if(!confirm(x.party+' · '+money(x.amount)+' · '+f.elements.settlementDate.value+(f.elements.bankId?.value?' · '+bankName(f.elements.bankId.value):'')+'\n실제 '+(x.expense_id?'지급':'수납')+'을 확인하고 분개하시겠습니까? 기록은 취소할 수 없습니다.')){
         event.preventDefault();event.stopPropagation();
       }
     });
