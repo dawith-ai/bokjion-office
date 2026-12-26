@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { normalizeSettings, orgSettingsAction, orgSettingsData } from '../lib/org-settings.mjs';
 import { officeAdapter, openDatabase } from '../selfhost/database.mjs';
 
-const source=['modules','delegations','org-settings','work-rules'].map(n=>fs.readFileSync('public/office/'+n+'.js','utf8')).join('\n');
+const source=['modules','delegations','org-settings','work-rules','holidays'].map(n=>fs.readFileSync('public/office/'+n+'.js','utf8')).join('\n');
 const plain=x=>JSON.parse(JSON.stringify(x));
 const settings=(over={})=>({v:1,facilityType:'',color:'',modules:{budget:true,accounting:true,performance:true,hr:true},positions:[],
  docNumber:{prefix:'',style:'plain',digits:6},hiddenKinds:[],workHours:{start:'09:00',end:'18:00',breakMinutes:60},

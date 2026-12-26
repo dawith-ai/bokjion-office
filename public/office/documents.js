@@ -6,7 +6,7 @@ function composerPayload(v){const {template,fieldValues,metricLinks,shares,...fi
 function saveStatus(message){const e=main.querySelector('[data-composer-status]');if(e)e.textContent=message}
 function resetComposer(){clearTimeout(saveTimer);saveTimer=null;editingDraft=null;composerState=null;savedKey=null;saveConflict=false;kindMemory={};assistMemo=assistAnswer='';assistUsed=false;rewriteOf=null;composerEpoch++;chain=[''];chainCoop=[]}
 function composerDirty(){const f=composerForm();if(tab!=='write'||!f?.dataset)return false;try{return composerKey(readComposer(f))!==savedKey}catch{return true}}
-function leaveComposer(){if(tab!=='write')return true;if(busy||saveFlight){say('저장을 마친 뒤 이동해 주세요.');return false}return !composerDirty()||confirm('아직 저장되지 않은 변경 내용이 있습니다. 저장하지 않고 이동하시겠습니까?')}
+function leaveComposer(){if(tab==='payroll'){const ok=payLeave();if(ok)payDirty=false;return ok}if(tab!=='write')return true;if(busy||saveFlight){say('저장을 마친 뒤 이동해 주세요.');return false}return !composerDirty()||confirm('아직 저장되지 않은 변경 내용이 있습니다. 저장하지 않고 이동하시겠습니까?')}
 function beginComposer(){const f=composerForm();if(f?.dataset&&savedKey===null){try{savedKey=composerKey(readComposer(f))}catch{}}}
 async function persistComposer(v,force=false){
  const key=composerKey(v);

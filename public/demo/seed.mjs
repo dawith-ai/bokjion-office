@@ -145,6 +145,14 @@ export async function seed({ db, call, origin }) {
   await post(admin, { action: 'announce_save', title: '겨울방학 기간 근무와 당번 안내', pinned: true, again: false,
     body: '방학 동안 공부방은 오전 10시에 문을 엽니다.\n\n1. 공부방 당번은 9시 40분까지 출근해 주세요.\n2. 경로식당 배식은 11시 30분에 시작합니다.\n3. 눈이 많이 오면 단체 문자로 따로 알립니다.' });
   await post(admin, { action: 'leave_notice_send', round: 1, rows: [{ userId: staff2.id, minutes: 5 * 480 }] });
+  // 급여: 지난달은 확정했고 이번 달은 아직 만들지 않았다. 금액은 모두 지어낸 것이다.
+  const lastMonth = new Date(Date.UTC(year, month - 1, 1)).toISOString().slice(0, 7), since = lastMonth.slice(0, 4) + '-01';
+  await post(finance, { action: 'pay_rates_save', fromMonth: since, version: 0, rates: (await post(finance, { action: 'pay_read', month: lastMonth })).suggested });
+  for (const [person, base, duty, tax] of [[admin, 4100000, 300000, 261400], [lead, 3350000, 200000, 128900], [finance, 2980000, 0, 74350], [staff, 2520000, 0, 35600], [staff2, 2460000, 0, 32490]])
+    await post(finance, { action: 'pay_profile_save', userId: person.id, fromMonth: since, version: 0, profile: { kind: 'month', base, hours: 209, items: [...(duty ? [{ name: '직책수당', amount: duty, ordinary: true, taxfree: false }] : []), { name: '식대', amount: 200000, ordinary: true, taxfree: true }],
+      pension: true, pensionBase: null, health: true, healthBase: null, employment: true, tax, cuts: [{ name: '상조회비', amount: 10000 }] } });
+  await post(finance, { action: 'pay_make', month: lastMonth, payDay: lastMonth + '-25', version: 0 });
+  await post(finance, { action: 'pay_confirm', month: lastMonth, version: 1 });
   await post(admin, { action: 'delegation_set', toUserId: lead.id, startDate: later(10), endDate: later(12), reason: '관장 연수' });
   return { org, projects, metrics, minutes: minutes.id, post, get, approve, day, month };
 }
