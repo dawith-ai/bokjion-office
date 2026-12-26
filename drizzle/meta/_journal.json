@@ -141,6 +141,13 @@
       "when": 1798686400000,
       "tag": "0019_bank_accounts_closing",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1798772800000,
+      "tag": "0020_approval_lines",
+      "breakpoints": true
     }
   ]
 }

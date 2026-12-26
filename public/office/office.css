@@ -389,3 +389,4 @@ label.check{display:flex;align-items:center;gap:8px}label.check input{flex:none;
 .code-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:6px 16px;align-items:center;margin:0;padding:8px 0;border-bottom:1px solid var(--line)}.code-row span{overflow-wrap:anywhere}.code-row small{color:var(--stop)}.code-row select{margin:0}
 .statutory tbody{break-inside:avoid}.statutory tbody.sum :is(td,th){background:#f3f5f2;font-weight:650;print-color-adjust:exact;-webkit-print-color-adjust:exact}.statutory td[rowspan]{white-space:normal}
 @media(max-width:700px){.code-row{grid-template-columns:1fr}.ds-table.statutory{min-width:820px}}
+.approver{flex-wrap:wrap}.approver select{flex:1 1 220px}.approver .coop{margin:0;flex:none}label.coop{font-weight:400;font-size:14.5px;min-height:32px}[data-approver-box]>.form-grid label.coop{margin-top:-4px}.line-save .list small{overflow-wrap:anywhere}.line-save button{flex:none}
