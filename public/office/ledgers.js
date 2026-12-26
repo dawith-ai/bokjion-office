@@ -93,7 +93,7 @@ const ledgerAmount=(n,value,label)=>'<label>'+label+'<input name="amount'+n+'" t
 function ledgerOpeningForm(r){
  const saved=new Map(r.openings.map(x=>[x.fund,x.amount])),last=new Map(r.lastYear.map(x=>[x.fund,x.amount]));
  const funds=[...new Set([...r.funds,...last.keys()])];
- return '<p>'+r.year+'년을 시작할 때 통장에 있던 돈을 재원별로 넣습니다. 비워 두면 저장하지 않습니다.</p>'+
+ return '<p>'+r.year+'년을 시작할 때 통장에 있던 돈을 재원별로 넣습니다. 해 중간에 복지온을 시작했으면 시작한 날의 잔액을 넣으세요. 비워 두면 저장하지 않습니다. 통장을 등록했으면 "통장 관리"의 통장 이월금도 넣어 합계를 맞추세요.</p>'+
   '<form class="workform" data-action="ledger_opening_save" data-year="'+r.year+'" data-before="'+esc(JSON.stringify(r.openings))+'">'+
   [...funds,'',''].map((f,i)=>'<div class="book-row"><label>재원<input name="fund'+i+'" maxlength="80" value="'+esc(f)+'"'+(f?' readonly':' placeholder="예: 보조금"')+'></label>'+ledgerAmount(i,saved.get(f),'이월금 (원)')+(last.has(f)?'<p class="muted" data-ledger-last="'+i+'" data-amount="'+last.get(f)+'">'+(r.year-1)+'년 장부로 계산한 잔액 '+won(last.get(f))+'원</p>':'')+'</div>').join('')+
   '<p class="muted">이월금을 수입 결의로 이미 올렸다면 여기에는 0을 넣으세요. 금액을 또 넣으면 두 번 더해집니다.</p><div class="actions">'+([...last].some(([f,v])=>BigInt(v)>0n&&!saved.has(f))?'<button type="button" data-ledger-fill>빈 칸을 '+(r.year-1)+'년 장부 잔액으로 채우기</button>':'')+'<button class="primary">이월금 저장</button></div></form>';

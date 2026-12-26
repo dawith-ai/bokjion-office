@@ -6,7 +6,7 @@ function composerPayload(v){const {template,fieldValues,metricLinks,shares,...fi
 function saveStatus(message){const e=main.querySelector('[data-composer-status]');if(e)e.textContent=message}
 function resetComposer(){clearTimeout(saveTimer);saveTimer=null;editingDraft=null;composerState=null;savedKey=null;saveConflict=false;kindMemory={};assistMemo=assistAnswer='';assistUsed=false;rewriteOf=null;composerEpoch++;chain=[''];chainCoop=[]}
 function composerDirty(){const f=composerForm();if(tab!=='write'||!f?.dataset)return false;try{return composerKey(readComposer(f))!==savedKey}catch{return true}}
-function leaveComposer(){if(tab==='payroll'){const ok=payLeave();if(ok)payDirty=false;return ok}if(tab!=='write')return true;if(busy||saveFlight){say('저장을 마친 뒤 이동해 주세요.');return false}return !composerDirty()||confirm('아직 저장되지 않은 변경 내용이 있습니다. 저장하지 않고 이동하시겠습니까?')}
+function leaveComposer(){if(tab==='payroll'){const ok=payLeave()&&orgMayLeave();if(ok)payDirty=false;return ok}if(tab!=='write')return orgMayLeave();if(busy||saveFlight){say('저장을 마친 뒤 이동해 주세요.');return false}return !composerDirty()||confirm('아직 저장되지 않은 변경 내용이 있습니다. 저장하지 않고 이동하시겠습니까?')}
 function beginComposer(){const f=composerForm();if(f?.dataset&&savedKey===null){try{savedKey=composerKey(readComposer(f))}catch{}}}
 async function persistComposer(v,force=false){
  const key=composerKey(v);
@@ -15,7 +15,7 @@ async function persistComposer(v,force=false){
  const epoch=composerEpoch;saveStatus('저장 중…');
  const r=await api({...composerPayload(v),action:editingDraft?'update_draft':'create_draft',...(editingDraft?{id:editingDraft.id,version:editingDraft.version}:{})});
  if(epoch!==composerEpoch)throw Error('작성 화면이 변경되었습니다.');
- editingDraft=r.draft||{...v,id:r.id,version:r.version};data.drafts=[editingDraft,...(data.drafts||[]).filter(d=>d.id!==editingDraft.id)];if(v.metricLinks)await metricLinkSync(editingDraft.id,v.metricLinks);savedKey=key;composerState=v;saveConflict=false;
+ const fresh=!editingDraft;editingDraft=r.draft||{...v,id:r.id,version:r.version};if(fresh)globalThis.pageMark?.();data.drafts=[editingDraft,...(data.drafts||[]).filter(d=>d.id!==editingDraft.id)];if(v.metricLinks)await metricLinkSync(editingDraft.id,v.metricLinks);savedKey=key;composerState=v;saveConflict=false;
  saveStatus('서버 저장 완료 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
  return editingDraft;
 }
@@ -45,11 +45,12 @@ function renderComposer(box){
  const eligible=approverCandidates();
  const live=template&&(data.adminSettings?.templates||[]).find(t=>t.id===template.id&&t.version===template.version&&adminTemplateUsable(t));
  const stale=template&&!live;
- const route=template?'<ol aria-label="지정된 결재선">'+adminTemplateChain(template).map(id=>'<li>'+esc(memberLabel(id))+'</li>').join('')+'</ol><p class="muted">기관 양식의 결재선은 고정되어 있습니다.</p>':
+ const route=template?'<ol aria-label="지정된 결재선">'+adminTemplateChain(template).map(id=>'<li>'+esc(memberLabel(id))+'</li>').join('')+'</ol><p class="muted">이 양식의 결재자는 기관에서 정했습니다. 바꾸려면 기관 관리자에게 말하세요.</p>':
  linePicker()+'<div id="chain">'+chain.map((id,i)=>'<div class="approver"><select aria-label="결재자 '+(i+1)+'" data-approver="'+i+'"><option value="">직원 선택</option>'+eligible.map(m=>'<option value="'+esc(m.user_id)+'" '+(id===m.user_id?'selected':'')+'>'+esc(memberLabel(m.user_id))+(m.user_id===data.user.id?' (본인 전결)':'')+'</option>').join('')+'</select>'+(i<chain.length-1?coopCheck('data-coop="'+i+'"',chainCoop.includes(id)):'')+(i?'<button type="button" data-remove="'+i+'">삭제</button>':'')+'</div>').join('')+'</div><button type="button" data-add>결재자 추가</button>'+(chain.length>1?coopHelp:'')+lineSaver();
  box.innerHTML='<div class="home-top"><h1>'+(editingDraft?'이어 쓰기':'문서 쓰기')+'</h1></div><div class="panel composer-panel"><div class="composer-save-status" data-composer-status role="status">'+(editingDraft?'서버에 저장된 문서':'쓰는 동안 자동으로 저장됩니다')+'</div>'+
  (stale?'<p class="notice">양식이 수정되었거나 작성 권한이 변경되었습니다. 작성 내용을 열람·저장할 수 있지만 결재를 요청할 수 없습니다. 새 양식으로 다시 기안해 주세요.</p>':'')+
- '<form data-action="compose_document">'+
+  (!editingDraft&&!composerState&&data.drafts?.length?'<p class="notice">쓰다 만 문서가 '+data.drafts.length+'건 있습니다. <button type="button" class="doc-link" data-edit-draft="'+esc(data.drafts[0].id)+'">'+esc(data.drafts[0].title||'제목 없는 문서')+' 이어 쓰기</button></p>':'')+
+  '<form data-action="compose_document">'+
  (template?'<p><strong>'+esc(template.name)+'</strong> · '+esc(template.kind)+' · 양식 버전 '+esc(template.version)+'</p>':kindPicker(v.kind))+
  '<label for="title">문서 제목</label><input id="title" name="title" maxlength="150" required value="'+esc(v.title)+'" placeholder="문서 제목을 입력하세요">'+(template?renderTemplateInputs(template,v.fieldValues||{}):'<div class="form-grid kind-fields" data-kind-fields>'+kindInputs(v.kind,form.values)+'</div>')+
  '<div class="row"><label>본문</label><div class="actions">'+(template||!kindExamples[v.kind]?'':exampleButton())+'<label class="attachment-picker">한글 문서(HWPX) 불러오기<input type="file" data-hwpx-import accept=".hwpx,.hwp"></label></div></div>'+(template?'':assistPanel(v.kind))+DawithEditor.field(form.body,v.kind)+
@@ -142,11 +143,16 @@ function rewriteDone(id,type){
  try{localStorage.setItem(rewriteKey(),JSON.stringify(Object.fromEntries([...Object.entries(rewriteMap()),[rewriteOf.id,id]].slice(-50))))}catch{}
  rewriteOf=null;
 }
-function resubmitted(d){const next=rewriteMap()[d.id];return !!next&&(data.documents||[]).find(x=>x.id===next)?.status!=='withdrawn'}
+function resubmitted(d){
+ const next=rewriteMap()[d.id],docs=data.documents||[];if(next)return docs.find(x=>x.id===next)?.status!=='withdrawn';
+ // 근태는 다른 기기나 메뉴에서 다시 올리기도 한다. 같은 종류를 같은 날이나 겹치는 시간으로 나중에 올렸을 때만 고친 것으로 본다.
+ const hr=data.modules?.hr||[],was=hr.filter(x=>x.doc_id===d.id);
+ return hr.some(x=>was.some(w=>x.type===w.type&&x.user_id===w.user_id&&(x.work_date===w.work_date||x.start<w.end&&x.end>w.start))&&docs.some(y=>y.id===x.doc_id&&y.status!=='withdrawn'&&y.created_at>d.updated_at));
+}
 // 반려된 문서를 올린 사람이 다음에 할 일.
 function rejectedHelp(d){
  const hrRow=(data.modules?.hr||[]).find(x=>x.doc_id===d.id);
- const why=approvalSteps(d).find(s=>s.state==='rejected'),again=kinds.includes(d.kind)?'<button class="primary" data-copy-doc="'+esc(d.id)+'">고쳐서 다시 올리기</button>':d.kind==='지출 품의'&&orgModuleOn('budget')?'<button class="primary" data-expense-again="'+esc(d.id)+'">고쳐서 다시 올리기</button>':d.kind==='공문 접수'?'<button class="primary" data-letter-again="'+esc(d.id)+'">고쳐서 다시 접수하기</button>':hrRow&&orgModuleOn('hr')?'<button class="primary" data-help-hr="'+esc(hrRow.type)+'" data-again="'+esc(d.id)+'">근태 화면에서 다시 신청</button>':'';
+ const why=approvalSteps(d).find(s=>s.state==='rejected'),again=kinds.includes(d.kind)?'<button class="primary" data-copy-doc="'+esc(d.id)+'">고쳐서 다시 올리기</button>':d.kind==='지출 품의'&&orgModuleOn('budget')?'<button class="primary" data-expense-again="'+esc(d.id)+'">고쳐서 다시 올리기</button>':d.kind==='공문 접수'?'<button class="primary" data-letter-again="'+esc(d.id)+'">고쳐서 다시 접수하기</button>':hrRow&&orgModuleOn('hr')?'<button class="primary" data-help-hr="'+esc(hrRow.type)+'" data-again="'+esc(d.id)+'">고쳐서 다시 신청</button>':'';
  return '<section class="doc-again"><h2>'+(resubmitted(d)?'고친 문서를 이미 올렸습니다':'고쳐서 다시 올려 주세요')+'</h2><p>'+(why?.note?esc(name(why.by||why.id))+'님의 의견: '+esc(why.note):'의견이 없으면 결재한 분에게 고칠 점을 물어보세요.')+'</p>'+(again?'<div class="actions">'+again+'</div>':'')+'</section>';
 }
 // 결재 화면: 왼쪽은 종이, 오른쪽은 결재할 일. 휴대전화에서는 승인·반려가 화면 아래에 머문다.

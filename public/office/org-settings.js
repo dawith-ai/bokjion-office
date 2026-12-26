@@ -192,7 +192,11 @@ async function orgPickImage(input){
 }
 
 // 저장하면 화면을 다시 그리므로, 같은 탭의 다른 칸에 고친 내용이 있으면 먼저 묻는다.
-const orgMayLeave=except=>![...(main.querySelectorAll('form[data-dirty]')||[])].some(f=>f!==except)||confirm('저장하지 않은 내용이 있습니다. 버리고 계속할까요?');
+function orgMayLeave(except){
+ const rest=[...(main.querySelectorAll('form[data-dirty]')||[])].filter(f=>f!==except);
+ if(rest.length&&!confirm('저장하지 않은 내용이 있습니다. 버리고 계속할까요?'))return false;
+ for(const f of rest)delete f.dataset.dirty;return true;
+}
 
 function orgSectionValue(b){
  const rule=workRuleValue(b);if(rule!==undefined)return rule;
@@ -244,6 +248,8 @@ function orgSettingsSubmit(b,form){
   const value=orgSectionValue(b),problem=orgProblem(b.section,value);
   if(problem){say(problem);return true}
   request={action:b.action,section:b.section,value,version:orgVersion()};
+  const was=b.section==='approval'&&orgSettingsNow().approval.headUserId,held=was&&value.headUserId&&was!==value.headUserId?(data.adminSettings?.templates||[]).filter(t=>t.approvers.includes(was)).length:0;
+  if(held)request.swapHead=confirm('양식 '+held+'개의 결재선에 이전 기관장 '+name(was)+'님이 들어 있습니다. 새 기관장 '+name(value.headUserId)+'님으로 바꿀까요?');
  }
  if(orgMayLeave(form))action(request);
  return true;

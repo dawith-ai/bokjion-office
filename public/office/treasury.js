@@ -120,7 +120,7 @@ function bankManage(t){
  const funds=[...new Set(data.modules.budgets?.map(x=>x.fund)||[])];
  return '<p>통장을 넣으면 지급과 수납을 확인할 때 어느 통장인지 함께 고릅니다. 금고에 둔 현금도 은행을 비워 두고 하나 만들면 됩니다. 은행과 연결되지는 않습니다.</p><datalist id="bank-funds">'+funds.map(x=>'<option value="'+esc(x)+'"></option>').join('')+'</datalist>'+
   t.banks.map(x=>'<details class="sub-details"><summary>'+esc(bankLabel(x))+(x.closed?' · 닫은 통장':'')+'</summary>'+bankForm(x)+'</details>').join('')+'<h3>새 통장</h3>'+bankForm()+
-  (t.banks.length?'<h3>'+fiscalYear+'년 통장 이월금</h3><p class="muted">'+fiscalYear+'년 1월 1일에 통장마다 있던 돈입니다.</p><div data-bank-openings>'+btn('이월금 칸 열기','bank-openings','1')+'</div>':'')+
+  (t.banks.length?'<h3>'+fiscalYear+'년 통장 이월금</h3><p class="muted">'+fiscalYear+'년 1월 1일에 통장마다 있던 돈입니다. 해 중간에 복지온을 시작했으면 시작한 날의 잔액을 넣고 그 뒤 거래만 적으세요. 현금출납부에 나오는 재원별 이월금은 위 장부의 "전년도 이월금 넣기"에 따로 넣습니다.</p><div data-bank-openings>'+btn('이월금 칸 열기','bank-openings','1')+'</div>':'')+
   (pick.length>1&&fiscalYear<=Number(today.slice(0,4))?'<h3>통장끼리 옮긴 돈</h3>'+form('bank_transfer','<div class="form-grid">'+field('옮긴 날','day','type="date" min="'+fiscalYear+'-01-01" max="'+end+'" value="'+end+'"')+choice('보낸 통장','fromId',pick)+choice('받은 통장','toId',pick)+field('금액 (원)','amount','type="number" min="1" max="1000000000000"')+optionalField('메모 (선택)','note','','maxlength="100"')+'</div>','옮긴 돈 적기')+'<div data-bank-moves></div>':'');
 }
 function bankOpenings(r){
@@ -142,7 +142,7 @@ function closeManage(t){
  const now=koreaToday().slice(0,7),months=Array.from({length:12},(_,i)=>fiscalYear+'-'+String(i+1).padStart(2,'0')).filter(x=>x<now),at=new Map(t.closures.map(x=>[x.month,x]));
  return '<p>마감한 달에는 지급·수납을 새로 적거나 통장을 바꿀 수 없습니다. 그해에 넣어 둔 이월금도 고칠 수 없습니다. 예산과 결산서 과목 짝은 마감과 관계없이 바꿀 수 있습니다. 잘못 마감했으면 기관 관리자가 까닭을 적고 다시 엽니다.</p>'+
   (!months.length?'<p class="empty">아직 마감할 수 있는 달이 없습니다. 달이 끝난 뒤 마감합니다.</p>':table(['달','상태','처리'],months.map(m=>{const x=at.get(m),closed=x?.status==='closed',attrs=' data-month="'+m+'" data-version="'+(x?.version||0)+'"';
-   return [Number(m.slice(5))+'월',closed?'<strong>마감</strong>':'열림'+(x?' <small>다시 연 까닭: '+esc(x.reason)+'</small>':''),closed?'<small>'+esc(name(x.actor_id)+' · '+date(x.changed_at))+'</small>'+(data.role==='admin'?'<form class="inline-form" data-action="account_reopen"'+attrs+'><label>다시 여는 까닭<input name="reason" maxlength="300" required></label><button>다시 열기</button></form>':''):'<form class="inline-form" data-action="account_close"'+attrs+'><button>'+Number(m.slice(5))+'월 마감</button></form>'];})));
+   return [Number(m.slice(5))+'월',closed?'<strong>마감</strong>':'열림'+(x?' <small>다시 연 까닭: '+esc(x.reason)+'</small>':''),closed?'<small>'+esc(name(x.actor_id)+' · '+date(x.changed_at))+'</small>'+(data.role==='admin'?'<form class="inline-form" data-action="account_reopen"'+attrs+'><label>다시 여는 까닭<input name="reason" maxlength="300" required></label><button>다시 열기</button></form>':''):'<form class="inline-form" data-action="account_close"'+attrs+'><button>'+Number(m.slice(5))+'월 마감</button></form>'];})))+(fiscalYear===Number(now.slice(0,4))?'<p class="muted">'+Number(now.slice(5))+'월은 달이 끝난 뒤에 마감할 수 있습니다.</p>':'');
 }
 // 과목 짝짓기: 이름이 같은 것은 미리 골라 보여 준다.
 let codeReport=null;

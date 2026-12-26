@@ -62,6 +62,8 @@ function newsPaint(){
  const box=document.getElementById('news'),n=newsItems.length,x=newsItems[0];if(!box)return;
  box.innerHTML=!n?'':'<div><strong>'+newsWords[x.kind]+'</strong><span>'+esc(x.title)+(n>1?' 외 '+(n-1)+'건':'')+'</span></div><button type="button" class="primary" data-news-open>'+(n>1?'모두 보기':'열기')+'</button><button type="button" data-news-close>닫기</button>';
 }
+// 알림을 누르지 않고 그 문서를 직접 열었으면 알림 띠를 거둔다.
+function newsRead(id){const left=newsItems.filter(x=>x.id!==id);if(left.length!==newsItems.length){newsItems=left;newsPaint()}}
 function newsOpen(){
  const items=newsItems,x=items[0];if(!x||busy||!leaveComposer())return;
  newsItems=[];newsPaint();resetComposer();serverDocList=null;detailDoc=null;docQuery='';docStatus='';

@@ -27,7 +27,7 @@ const presetUi=(()=>{
   return '<p class="notice">설정 '+(a.settings?'적용':'그대로')+', 부서 '+a.departments.length+'개, 양식 '+a.templates.length+'개를 추가했습니다.</p>'+skipList(last.skipped);
  }
  function listHtml(){
-  return list?'<ul class="list">'+list.map(p=>'<li class="row"><div><strong>'+esc(p.label)+'</strong><div>'+esc(p.summary)+'</div><div class="muted">켜지는 메뉴: '+esc(menuNames(p.modules))+'</div><div class="muted">양식: '+esc(p.templateNames.join(', '))+'</div></div><div class="actions"><button type="button" data-preset-open="'+esc(p.id)+'" aria-label="'+esc(p.label)+' 미리 보기">미리 보기</button></div></li>').join('')+'</ul>':'<p class="muted">설정 묶음을 불러오는 중입니다.</p>';
+  return list?'<ul class="list">'+list.map(p=>'<li class="row"><div><strong>'+esc(p.label)+'</strong><div>'+esc(p.summary)+'</div><div class="muted">양식: '+esc(p.templateNames.join(', '))+'</div></div><div class="actions"><button type="button" data-preset-open="'+esc(p.id)+'" aria-label="'+esc(p.label)+' 미리 보기">미리 보기</button></div></li>').join('')+'</ul>':'<p class="muted">설정 묶음을 불러오는 중입니다.</p>';
  }
  async function loadList(){
   if(list||loading)return;
@@ -44,7 +44,8 @@ const presetUi=(()=>{
   return '<div data-preset-root><div data-preset-list>'+listHtml()+'</div><div data-preset-preview aria-live="polite"></div></div>';
  }
  function previewHtml(p){
-  const rows=p.changes.map(c=>'<tr><th scope="row">'+esc(changeLabels[c.key]||c.key)+'</th><td>'+esc(value(c.key,c.before))+'</td><td>'+esc(value(c.key,c.after))+'</td></tr>').join('');
+  const menuRow=p.changes.find(c=>c.key==='modules'),closing=Object.keys(menuRow?.before||{}).filter(k=>menuRow.before[k]&&!menuRow.after[k]);
+  const rows=p.changes.filter(c=>c!==menuRow||!closing.length).map(c=>'<tr><th scope="row">'+esc(changeLabels[c.key]||c.key)+'</th><td>'+esc(value(c.key,c.before))+'</td><td>'+esc(value(c.key,c.after))+'</td></tr>').join('');
   const slots=p.slots.map(s=>{
    const title=slotLabels[s.slot]||s.slot;
    if(!s.candidates.length)return '<p class="muted">'+title+': 맡을 직원이 없어 결재선에서 뺍니다.</p>';
@@ -55,6 +56,7 @@ const presetUi=(()=>{
   const skipped=[...p.departments.skip.map(name=>({name,reason:'같은 이름의 부서가 있습니다.'})),...p.templates.skip];
   return '<form class="workform" data-action="preset_apply"><h3>적용 전 확인</h3>'+
    (rows?'<div class="table-scroll" tabindex="0" role="region" aria-label="표 가로 스크롤"><table><thead><tr><th scope="col">항목</th><th scope="col">지금</th><th scope="col">적용 후</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="muted">바뀌는 설정이 없습니다.</p>')+
+   (closing.length?'<fieldset class="workform"><legend>예산과 회계도 복지온에서 하시나요?</legend><label><input type="radio" name="menus" value="keep" checked> 네. 지금 메뉴를 그대로 둡니다</label><label><input type="radio" name="menus" value="less"> 아니요. '+esc(closing.map(k=>menus[k]).join(', '))+' 메뉴를 숨깁니다</label><p class="muted">숨긴 메뉴는 기관 설정의 "쓰는 메뉴"에서 언제든 다시 켭니다.</p></fieldset>':'')+
    added('추가할 부서',p.departments.add)+added('추가할 양식',p.templates.add)+skipList(skipped)+
    (slots?'<fieldset class="workform"><legend>결재 자리</legend>'+slots+(p.slots.some(s=>s.candidates.length>1)?'<p class="muted">자리를 고르지 않으면 그 양식은 건너뜁니다.</p>':'')+'</fieldset>':'')+
    '<fieldset class="workform"><legend>적용할 것</legend>'+[['settings','설정'],['departments','부서'],['templates','양식']].map(([k,v])=>'<label><input type="checkbox" name="part_'+k+'" checked> '+v+'</label>').join('')+'</fieldset>'+
@@ -83,7 +85,7 @@ const presetUi=(()=>{
   const slotMap={};
   for(const slot of Object.keys(slotLabels))if(b['slot_'+slot])slotMap[slot]=b['slot_'+slot];
   const activeOrg=org;
-  const result=await api({action:'org_settings_import_apply',...source,parts,slotMap,version:data.orgSettings?.version??0});
+  const result=await api({action:'org_settings_import_apply',...source,parts,slotMap,...(b.menus==='keep'?{keepMenus:true}:{}),version:data.orgSettings?.version??0});
   last={org:activeOrg,...result};
   await load();
   say('적용했습니다. 건너뛴 항목 '+result.skipped.length+'개.');
