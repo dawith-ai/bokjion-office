@@ -223,7 +223,7 @@ npm start
 3. 업무공간이 열립니다. 서버 하나는 기관 하나가 씁니다.
 4. **직원** 메뉴에서 이메일을 등록하고 **가입 링크 복사**를 눌러 직원에게 보냅니다.
 
-데이터는 `data/welfare.sqlite`에 저장됩니다. 사무실 컴퓨터 한 대로 시작한다면 [작은 기관 설치 안내](docs/install-small.md)를 따라 하세요. 환경 변수, Docker, 전체 백업은 [자체 호스팅 안내](docs/selfhost.md)에 있습니다.
+데이터는 `data/welfare.sqlite`에 저장됩니다. 사무실 컴퓨터 한 대로 시작한다면 [작은 기관 설치 안내](docs/install-small.md)를 따라 하세요. 쓰던 방식과 나란히 써 보는 순서는 [2주 시범 사용](docs/pilot.md)에 있습니다. 환경 변수, Docker, 전체 백업은 [자체 호스팅 안내](docs/selfhost.md)에 있습니다.
 
 ### 브라우저 체험판
 
