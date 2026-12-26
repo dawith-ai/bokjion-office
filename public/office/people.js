@@ -96,7 +96,7 @@ function leaveNoticeCsv(){
 function peopleSubmit(b,form){
  if(b.action==='stamp_save'){if(!stampDraft)say('도장 그림을 먼저 고르세요.');else action({action:b.action,image:stampDraft});return true}
  if(b.action==='certificate_submit'){
-  action({action:b.action,kind:b.kind,userId:b.userId||'',hireDate:b.hireDate||'',endDate:b.endDate||'',duty:b.duty.trim(),purpose:b.purpose,submitTo:b.submitTo.trim(),showPosition:!!b.showPosition,approvers:approversOf(b)});return true}
+  action(withCoop({action:b.action,kind:b.kind,userId:b.userId||'',hireDate:b.hireDate||'',endDate:b.endDate||'',duty:b.duty.trim(),purpose:b.purpose,submitTo:b.submitTo.trim(),showPosition:!!b.showPosition,approvers:approversOf(b)},form));return true}
  if(b.action==='leave_notice_reply'){const dates=JSON.parse(b.dates);if(!dates.length)say('쉴 날을 하나 이상 넣으세요.');else action({action:b.action,id:b.id,dates});return true}
  if(b.action==='leave_notice_send'){
   let rows;

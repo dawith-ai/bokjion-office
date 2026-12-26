@@ -106,7 +106,8 @@ export async function seed({ db, call, origin }) {
   await post(finance, { action: 'expense_pay', id: expenseId, resolutionId: paid.id, settlementDate: day, bankId: banks['보조금'] });
   await post(finance, { action: 'statutory_save', version: 0, chart: 'center', funds: [{ fund: '보조금', class: 'grant' }, { fund: '후원금', class: 'gift' }], codes: [['income', '보조금 수입', '313'], ['income', '후원금 수입', '412'], ...['사업비 / 급식비', '사업비 / 프로그램비', '사업비 / 강사비', '사업비 / 회의비'].map(x => ['expense', x, '311'])].map(([type, account, code]) => ({ type, account, code })) });
 
-  const write = (person, kind, title, html, approvers) => post(person, { action: 'create_doc', kind, title, body: 'DWDOC1:' + html, approvers });
+  const write = (person, kind, title, html, approvers, cooperators = []) => post(person, { action: 'create_doc', kind, title, body: 'DWDOC1:' + html, approvers, cooperators });
+  await post(staff2, { action: 'line_save', name: '돈이 드는 일', approvers: [finance.id, lead.id, admin.id], cooperators: [finance.id] });
   const facts = values => '<table><tbody>' + Object.entries(values).map(([k, v]) => '<tr><th>' + k + '</th><td>' + v + '</td></tr>').join('') + '</tbody></table>';
   const minutes = await write(staff, '회의록', month + 1 + '월 복지사업팀 회의록',
     facts({ '회의 일시': day + 'T10:00', '장소': '2층 회의실', '참석자': '오세진 팀장, 문가온, 서하람', '안건': '겨울방학 운영과 배식 시간' }) + '<h3>1. 논의 내용</h3><table><tbody><tr><th>안건</th><th>담당</th><th>기한</th></tr><tr><td>경로식당 배식 시간 조정</td><td>문가온</td><td>다음 주 월요일</td></tr><tr><td>공부방 겨울방학 시간표</td><td>서하람</td><td>이번 주 금요일</td></tr></tbody></table><h3>2. 결정 사항</h3><p>배식은 11시 30분에 시작하고, 거동이 불편한 어르신은 먼저 안내한다.</p>', [lead.id]);
@@ -129,7 +130,7 @@ export async function seed({ db, call, origin }) {
   // 연차는 올해 것만 부여했으므로 연말에는 올해 마지막 날로 신청한다.
   const leaveDay = later(7).startsWith(String(year)) ? later(7) : year + '-12-31';
   await post(staff, { action: 'hr_submit', type: 'leave', workDate: leaveDay, start: '09:00', end: '18:00', breakMinutes: 60, reason: '가족 행사. 경로식당은 서하람 사회복지사가 맡습니다.', approvers: [lead.id] });
-  await write(staff2, '업무 협조', '공부방 난방기 점검 요청', facts({ '받는 부서': '운영지원팀', '협조 기한': later(3) }) + '<p>2층 공부방 난방기에서 소음이 납니다. 방학 시작 전에 점검을 부탁드립니다.</p>', [lead.id]);
+  await write(staff2, '업무 협조', '공부방 난방기 점검 요청', facts({ '받는 부서': '운영지원팀', '협조 기한': later(3) }) + '<p>2층 공부방 난방기에서 소음이 납니다. 방학 시작 전에 점검을 부탁드립니다.</p>', [finance.id, lead.id], [finance.id]);
   // 결재가 끝나면 사업 실적에 더해지는 업무일지, 그리고 공람으로 받은 문서
   const log = await post(staff, { action: 'create_draft', title: '경로식당 업무일지 (' + (month + 1) + '월\u00a0' + today.getUTCDate() + '일)', kind: '업무일지',
     body: 'DWDOC1:' + facts({ '업무일': day, '근무 시간': '09:00 ~ 18:00', '이용 인원': '38명' }) + '<p>오늘 점심 38명이 이용했습니다. 새로 오신 어르신 2명은 등록 상담을 마쳤습니다.</p>', approvers: [lead.id] });

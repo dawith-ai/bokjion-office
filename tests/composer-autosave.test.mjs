@@ -13,7 +13,7 @@ function harness(){
     DawithEditor:{sync:()=>true},metricLinkRead:()=>[],orgModuleOn:()=>true,readKindInputs:()=>({}),joinKindBody:(kind,values,body)=>body,sharePicked:()=>[],metricLinkSync:async()=>{}, document:{addEventListener(){}},window:{addEventListener(){}},
     FormData:class{[Symbol.iterator](){return Object.entries(fields)[Symbol.iterator]()}},
     Date,JSON,Set,Error,URLSearchParams,clearTimeout(){},setTimeout(){return 1},
-    tab:'write',chain:['reviewer'],busy:false,data:{drafts:[]},
+    tab:'write',chain:['reviewer'],coopNow:()=>[],busy:false,data:{drafts:[]},
     say(){},confirm:()=>false,
     api:async payload=>{calls.push(payload);return {id:'d1',version:calls.length,draft:{...payload,id:'d1',version:calls.length,status:'draft'}}}
   });

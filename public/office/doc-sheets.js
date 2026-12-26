@@ -77,24 +77,26 @@ const nameSeal=(who,label='')=>'<span class="ds-seal'+(who.length>3?' long':'')+
 const stampSeal=(d,id,label)=>d.stamps?.[id]?'<span class="ds-seal ds-stamp"><img src="'+esc(d.stamps[id])+'" alt="'+esc(label)+'"></span>':nameSeal(name(id),label);
 
 // 결재선 한 칸마다 지금 상태와 처리한 날짜·의견. 화면 옆 결재선과 종이의 결재란이 함께 쓴다.
+const isCoop=(d,id)=>(d.cooperators||[]).includes(id);
 function approvalSteps(d){
  const done=(d.history||[]).filter(h=>/^(결재|대결|전결) (승인|반려)$/.test(h.action));
  // 전결한 뒤의 단계는 생략이다. 관례대로 전결한 사람 칸에는 '전결', 마지막 칸에는 그 사람의 도장을 찍는다.
  const cut=done.findIndex(h=>h.action==='전결 승인'),last=(d.approvers||[]).length-1;
  return (d.approvers||[]).map((id,i)=>{
   const step=d.step||0;
-  if(cut>=0&&i>=cut)return {id,state:i===cut?'approved':'skipped',by:'',own:false,final:i===cut,seal:i===last?done[cut].actor_id:'',at:i===cut||i===last?done[cut].created_at:'',note:i===cut?done[cut].detail||'':''};
+  const coop=isCoop(d,id);
+  if(cut>=0&&i>=cut)return {id,coop,state:i===cut?'approved':'skipped',by:'',own:false,final:i===cut,seal:i===last?done[cut].actor_id:'',at:i===cut||i===last?done[cut].created_at:'',note:i===cut?done[cut].detail||'':''};
   // 한 단계에 처리 기록이 하나씩 남으므로 순서가 곧 단계다. 기록이 모자라면 사람으로 찾는다.
   const event=cut>=0||done.length===step+(d.status==='rejected'?1:0)?done[i]:done.find(h=>h.actor_id===id),settled=i<step||i===step&&d.status==='rejected';
   const state=i<step?'approved':i===step&&d.status==='pending'?'waiting':i===step&&d.status==='rejected'?'rejected':'none';
   const by=settled&&/^대결/.test(event?.action||'')?event.actor_id:'';
-  return {id,state,by,own:state==='approved'&&!by&&isOwnFinal(d,i),at:state==='approved'||state==='rejected'?event?.created_at||'':'',note:event?.detail||''};
+  return {id,coop,state,by,own:state==='approved'&&!by&&isOwnFinal(d,i),at:state==='approved'||state==='rejected'?event?.created_at||'':'',note:event?.detail||''};
  });
 }
 const stepWords={approved:'승인',waiting:'대기',rejected:'반려',skipped:'생략',none:''};
 function signBox(d){
  const author=sheetAuthor(d),cell=(title,mark,day)=>'<div class="ds-sign" role="listitem"><span class="ds-sign-title">'+esc(title)+'</span><span class="ds-sign-mark">'+mark+'</span><span class="ds-sign-day">'+esc(day)+'</span></div>';
- const steps=approvalSteps(d).map(s=>cell(memberTitle(s.id)||name(s.id),
+ const steps=approvalSteps(d).map(s=>cell((s.coop?'협조 ':'')+(memberTitle(s.id)||name(s.id)),
   s.final?'<em>전결</em>':s.seal?stampSeal(d,s.seal,name(s.seal)+' 전결'):s.state==='approved'?(s.by?'<em>대결</em>'+stampSeal(d,s.by,name(s.by)+' 대결'):(s.own?'<em>전결</em>':'')+stampSeal(d,s.id,name(s.id)+' '+(s.own?'전결':'승인'))):
   s.state==='none'?'<span class="ds-wait">'+esc(memberTitle(s.id)?name(s.id):'')+'</span>':'<span class="ds-'+(s.state==='rejected'?'reject':'wait')+'">'+stepWords[s.state]+'</span>',s.at?sheetShortDay(s.at):''));
  return '<div class="ds-signs"><span class="ds-signs-side" aria-hidden="true">결재</span><div class="ds-signs-row" role="list" aria-label="결재란">'+
@@ -122,7 +124,7 @@ const kindSheets={
 };
 function officialLetter(d,v,html){
  const l=orgSettingsNow().letterhead||{},steps=approvalSteps(d);
- const sender=l.sender||data.organization?.name||'',signer=(id,extra)=>'<span>'+esc(memberTitle(id)||'담당')+' <b>'+esc(name(id))+'</b>'+extra+'</span>';
+ const sender=l.sender||data.organization?.name||'',signer=(id,extra)=>'<span>'+esc((isCoop(d,id)?'협조 ':'')+(memberTitle(id)||'담당'))+' <b>'+esc(name(id))+'</b>'+extra+'</span>';
  const address=[l.zip&&'우 '+l.zip,l.address].filter(Boolean).join(' '),contact=[l.phone&&'전화 '+l.phone,l.fax&&'전송 '+l.fax,l.email,v['공개 구분']].filter(Boolean).join('  /  ');
  return '<div class="ds-letterhead">'+orgLogoHtml(56)+'<h2>'+esc(data.organization?.name)+'</h2></div>'+
   '<dl class="ds-letter-to"><div><dt>수신</dt><dd>'+esc(v['수신']||'')+'</dd></div><div><dt>(경유)</dt><dd>'+esc(v['경유']||'')+'</dd></div><div><dt>제목</dt><dd><strong>'+esc(d.title||'제목 없음')+'</strong></dd></div></dl>'+

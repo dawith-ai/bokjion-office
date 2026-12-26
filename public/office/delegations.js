@@ -5,7 +5,7 @@ const isActing=d=>canDecide(d)&&d.approvers[d.step]!==data.user.id;
 const actsTwice=d=>isActing(d)&&d.approvers.includes(data.user.id);
 const canBulk=d=>canDecide(d)&&!actsTwice(d);
 // 전결: 내 차례이고 뒤에 남은 결재자가 있을 때만.
-const canFinalize=d=>canDecide(d)&&!isActing(d)&&d.step<d.approvers.length-1&&(orgSettingsNow().finalApprovers||[]).includes(data.user.id);
+const canFinalize=d=>canDecide(d)&&!isActing(d)&&d.step<d.approvers.length-1&&!isCoop(d,data.user.id)&&(orgSettingsNow().finalApprovers||[]).includes(data.user.id);
 const finalizeQuestion=d=>'전결로 최종 결재할까요?\n\n남은 결재('+d.approvers.slice(d.step+1).map(memberLabel).join(', ')+')는 생략되고 문서가 바로 끝납니다. 결재란의 내 칸에는 "전결", 마지막 칸에는 내 도장이 찍힙니다.';
 const koreaToday=()=>new Date(Date.now()+32400000).toISOString().slice(0,10);
 const dayLabel=x=>Number(x.slice(5,7))+'월\u00a0'+Number(x.slice(8))+'일';
