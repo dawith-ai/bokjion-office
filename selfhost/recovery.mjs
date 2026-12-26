@@ -120,9 +120,10 @@ async function saveSnapshot(sourceValue, destinationValue, restore) {
     if (restore) {
       // Only the clone is ever migrated. Old browser sessions and sign-up
       // links must not become valid again when restoring an earlier backup.
+      // Devices go too: a trial copy must not notify real staff.
       const sqlite = openDatabase(stage);
       try {
-        sqlite.exec('PRAGMA journal_mode=DELETE; DELETE FROM selfhost_sessions; DELETE FROM selfhost_signup_tokens; DELETE FROM selfhost_reset_tokens;');
+        sqlite.exec('PRAGMA journal_mode=DELETE; DELETE FROM selfhost_sessions; DELETE FROM selfhost_signup_tokens; DELETE FROM selfhost_reset_tokens; DELETE FROM selfhost_push_devices;');
       } finally {
         sqlite.close();
       }

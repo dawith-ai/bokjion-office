@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { MAX_ATTACHMENT_BYTES } from '../lib/document-attachments.mjs';
 import { processOffice } from '../lib/office.mjs';
+import { pushService, validDevice } from './push.mjs';
 import {
   accountCount, authService, changePassword, consumeSignupToken, createFirstAccount,
   consumeResetToken, createResetToken, createSignupToken, normalizeEmail, resetTokenEmail, signupTokenEmail,
@@ -306,6 +307,34 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
     ? { method: 'POST', headers: { origin: site.origin, 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
   db, { id: account.id, email: account.email, name: account.name }, { singleOrg: true });
 
+  // 화면을 열었을 때와 같은 조회를 그 직원 이름으로 한다. 그래서 볼 수 있는 소식만 나온다.
+  const push = pushService({ sqlite, origin: () => site.origin, notices: async (user, since) => {
+    const found = [];
+    for (const { org_id: org } of sqlite.prepare("SELECT org_id FROM members WHERE user_id=? AND role<>'retired'").all(user.id)) {
+      const response = await processOffice(new Request(`${site.origin}/api/office?org=${encodeURIComponent(org)}&notices=1&since=${encodeURIComponent(since)}`), db, user, { singleOrg: true });
+      if (!response.ok) throw new Error('notices');
+      found.push(...(await response.json()).items);
+    }
+    return found;
+  } });
+  async function pushDevice(req, res, cookie) {
+    const reply = data => send(res, 200, JSON.stringify(data), { 'Content-Type': 'application/json; charset=utf-8' });
+    if (!['GET', 'POST'].includes(req.method)) { res.setHeader('Allow', 'GET, POST'); return json(res, 405, '지원하지 않는 요청입니다.'); }
+    if (!auth.user(cookie)) return json(res, 401, '로그인이 필요합니다.');
+    if (req.method === 'GET') return reply(push.status());
+    assertSameOrigin(req, site.origin, 'application/json');
+    const raw = (await readBody(req, 12_000)).toString('utf8'), user = auth.user(cookie);
+    if (!user) return json(res, 401, '로그인이 필요합니다.');
+    let input; try { input = JSON.parse(raw); } catch { throw statusError(400, '요청 형식이 올바르지 않습니다.'); }
+    if (input?.remove) { push.remove(user, input.remove); return reply({ ok: true }); }
+    // 앞사람이 열어 둔 화면이 지금 로그인한 사람 이름으로 등록하지 않게 한다.
+    if (input?.user !== user.id) throw statusError(409, '다른 사람이 로그인했습니다. 화면을 새로 열어 주세요.');
+    const device = validDevice(input?.device);
+    if (!device) throw statusError(400, '이 브라우저의 알림 방식은 지원하지 않습니다.');
+    push.save(user, auth.session(cookie), device);
+    return reply({ ok: true });
+  }
+
   async function postSetup(req, res, cookie) {
     const form = await readForm(req, site.origin);
     const closed = () => page(res, 409, '첫 설정이 이미 끝났습니다',
@@ -434,7 +463,7 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
     const pathName = url.pathname;
     const cookie = req.headers.cookie;
     const api = pathName === '/api/office';
-    const wantsJson = api || ['/auth/invite-link', '/auth/reset-link', '/auth/backup'].includes(pathName);
+    const wantsJson = api || ['/auth/invite-link', '/auth/reset-link', '/auth/backup', '/auth/push'].includes(pathName);
     // The link token is in this page's address, so never send the path onward.
     // Not no-referrer: browsers would then submit the form with `Origin: null`.
     if (['/auth/signup', '/auth/reset'].includes(pathName)) res.setHeader('Referrer-Policy', 'strict-origin');
@@ -471,6 +500,7 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
         return redirect(res, '/auth/login', auth.logout(cookie));
       }
       if (pathName === '/auth/invite-link') return await accountLink(req, res, cookie, 'signup');
+      if (pathName === '/auth/push') return await pushDevice(req, res, cookie);
       if (pathName === '/auth/reset-link') return await accountLink(req, res, cookie, 'reset');
       if (req.method === 'POST') {
         if (pathName === '/auth/setup') return await postSetup(req, res, cookie);
@@ -529,10 +559,12 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
       else rmSync(codeFile, { force: true });
     }
     void guard?.tick();
-    server.on('close', () => { guard?.stop(); if (sqlite.isOpen) sqlite.close(); });
+    if (keepsFile) push.start();
+    server.on('close', () => { guard?.stop(); push.stop(); if (sqlite.isOpen) sqlite.close(); });
     return { server, url: site.origin, port: server.address().port, setupCode };
   } catch (error) {
     guard?.stop();
+    push.stop();
     if (server.listening) server.close(); // 닫히면서 DB도 닫는다.
     if (sqlite.isOpen) sqlite.close();
     throw error;
