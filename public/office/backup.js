@@ -33,7 +33,7 @@ function renderBackup(box) {
     </section>
     <section class="panel">
       <h2>백업 파일 검사</h2>
-      <p>파일 형식과 현재 기관 일치 여부, 항목별 건수를 확인합니다. 서버에는 형식⁠·⁠기관 ID⁠·⁠내보낸 시각⁠·⁠건수만 전송됩니다. 검사로 서버 데이터가 변경되지는 않으며 복원은 지원하지 않습니다.</p>
+      <p>파일 형식과 현재 기관 일치 여부, 항목별 건수를 확인합니다. 서버에는 형식⁠·⁠기관 ID⁠·⁠내보낸 시각⁠·⁠건수만 전송됩니다. 검사해도 서버 자료는 바뀌지 않습니다. 이 파일은 보관과 확인에 씁니다. 자료를 통째로 되살릴 때는 서버가 날마다 만드는 자동 백업 파일을 쓰며, 방법은 설치 안내의 "전체 백업 및 신규 경로 복구"에 있습니다.</p>
       <form data-action="backup_preview">
         <label>백업 JSON 파일<input type="file" name="backupFile" accept=".json,application/json" required></label>
         <button type="submit">가져오기 미리보기</button>
@@ -77,7 +77,7 @@ function backupDownload(manifest) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(manifest, null, 2) + '\n'], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = '복지온_기관백업_' + manifest.exportedAt.replace(/[^0-9]/g, '') + '.json';
+  link.download = '복지온_기관백업_' + new Date(Date.parse(manifest.exportedAt) + 32400000).toISOString().slice(0, 16).replace(/[^0-9]/g, '') + '.json';
   document.body.append(link);
   link.click();
   link.remove();

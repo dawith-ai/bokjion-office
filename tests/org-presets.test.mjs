@@ -315,14 +315,16 @@ test('화면: 패널마다 주 버튼은 하나, 입력에는 라벨, 문자열�
   assert.doesNotMatch(box.innerHTML, /<i>|style=/);
   const picker = context.presetPickerHtml();
   assert.match(picker, /&lt;소규모&gt;/);
-  assert.match(picker, /켜지는 메뉴: 근태/);
   assert.match(picker, /data-preset-open="small-day"/);
   const preview = vm.runInContext('presetUi', context).previewHtml({
     changes: [{ key: 'approval.headUserId', before: '', after: 'boss' }, { key: 'positions', before: [], after: ['<팀장>'] }],
     departments: { add: ['<팀>'], skip: ['지원팀'] }, templates: { add: [], skip: [{ name: '<x>', reason: '이유' }] },
     slots: [{ slot: 'manager', candidates: ['boss', 'b'], chosen: '' }, { slot: 'finance', candidates: [], chosen: '' }],
   });
-  assert.match(preview, /&lt;b&gt;원장/);
+  assert.match(preview, /&lt;b&gt;원장/); assert.doesNotMatch(preview, /name="menus"/);
+  const closing = vm.runInContext('presetUi', context).previewHtml({ changes: [{ key: 'modules', before: { budget: true, accounting: true, performance: true, hr: true }, after: { budget: false, accounting: false, performance: false, hr: true } }],
+    departments: { add: [], skip: [] }, templates: { add: [], skip: [] }, slots: [] });
+  assert.match(closing, /value="keep" checked/); assert.match(closing, /예산·지출, 회계, 사업 실적 메뉴를 숨깁니다/);
   assert.match(preview, /&lt;팀장&gt;/);
   assert.match(preview, /<select name="slot_manager">/);
   assert.match(preview, /맡을 직원이 없어/);

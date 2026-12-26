@@ -56,6 +56,8 @@ test('part months, unpaid leave, hourly staff and the minimum wage', () => {
 });
 test('statutory pension rates climb until 2033', () => {
   assert.deepEqual([2026, 2027, 2032, 2033, 2040].map(y => suggestRates(y + '-01').pension), [95000, 100000, 125000, 130000, 130000]);
+  const pick = m => { const x = suggestRates(m); return [x.pensionMin, x.pensionMax, x.health, x.care, x.minWage, x.known]; };
+  assert.deepEqual(pick('2026-06'), [400000, 6370000, 71900, 9448, 10320, true]); assert.deepEqual(pick('2027-01'), [410000, 6590000, 71900, 9994, 10700, true]); assert.deepEqual(pick('2028-01').slice(4), [0, false]);
 });
 test('night minutes cover both sides of midnight', () => {
   assert.equal(nightMinutes(1080, 300, 0), 60);        // 18:00~23:00

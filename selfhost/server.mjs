@@ -79,24 +79,25 @@ const newPasswordFields = `
 <p class="muted" id="password-help">12자 이상. 기억하기 쉬운 문장도 좋습니다.</p>
 <label for="password2">새 비밀번호 다시 입력</label><input id="password2" name="password2" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required>`;
 
-function loginPage(res, { status = 200, message = '', firstRun = false } = {}) {
+function loginPage(res, { status = 200, message = '', firstRun = false, email = '' } = {}) {
   page(res, status, '기관 업무공간 로그인', `
 <p>이메일과 비밀번호로 로그인하세요. 계정이 없다면 기관 관리자에게 가입 링크를 요청하세요.</p>
 ${firstRun ? '<p class="notice"><a href="/auth/setup">처음 설치하셨나요? 첫 관리자 계정 만들기</a></p>' : ''}
 ${alertHtml(message)}
 <form method="post" action="/auth/login">
-<label for="email">이메일</label><input id="email" name="email" type="email" maxlength="254" autocomplete="username" required>
+<label for="email">이메일</label><input id="email" name="email" type="email" maxlength="254" autocomplete="username" value="${escapeHtml(email)}" required>
 <label for="password">비밀번호</label><input id="password" name="password" type="password" maxlength="1024" autocomplete="current-password" required>
 <div class="actions"><button class="primary">로그인</button><a href="/demo/index.html">전체 기능 체험판</a></div>
-</form>`);
+</form>
+<p class="muted"><strong>비밀번호를 잊으셨나요?</strong> 기관 관리자에게 "비밀번호 재설정 링크"를 보내 달라고 하세요. 직원 화면의 내 이름 옆에서 만들 수 있습니다.</p>`);
 }
 
-function setupPage(res, { status = 200, message = '', orgName = '', email = '', name = '' } = {}) {
+function setupPage(res, { status = 200, message = '', orgName = '', email = '', name = '', code = '' } = {}) {
   page(res, status, '첫 관리자 계정 만들기', `
 <p>복지온을 처음 설치한 분이 한 번만 하는 설정입니다. 아래 칸을 채우면 기관 업무공간이 바로 열립니다. 직원 초대는 그 안에서 이어서 합니다.</p>
 ${alertHtml(message)}
 <form method="post" action="/auth/setup">
-<label for="code">설정 코드</label><input id="code" name="code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" aria-describedby="code-help" required>
+<label for="code">설정 코드</label><input id="code" name="code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" value="${escapeHtml(code)}" aria-describedby="code-help" required>
 <p class="muted" id="code-help">설치할 때 화면에 나온 8자리입니다. 설치한 컴퓨터의 복지온 폴더에서 <strong>data/setup-code.txt</strong>를 열어도 볼 수 있습니다. 서버를 다시 켜면 새 코드로 바뀝니다.</p>
 <label for="org">기관 이름</label><input id="org" name="org" maxlength="80" autocomplete="organization" value="${escapeHtml(orgName)}" placeholder="예: 행복지역아동센터" required>
 <label for="email">이메일 (로그인할 때 사용)</label><input id="email" name="email" type="email" maxlength="254" autocomplete="username" value="${escapeHtml(email)}" required>
@@ -341,7 +342,7 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
       '<p>관리자 계정이 있습니다. 로그인해 주세요.</p><div class="actions"><a class="button primary" href="/auth/login">로그인</a></div>');
     if (!setupOpen()) return closed();
     const [orgName, email, name, password] = ['org', 'email', 'name', 'password'].map(key => form.get(key));
-    const retry = (status, message) => setupPage(res, { status, message, orgName, email, name });
+    const retry = (status, message) => setupPage(res, { status, message, orgName, email, name, code: String(form.get('code') ?? '').slice(0, 20) });
     if (!orgName?.trim() || orgName.trim().length > 80) return retry(400, '기관 이름을 1~80자로 입력해 주세요.');
     if (password !== form.get('password2')) return retry(400, '비밀번호가 서로 다릅니다.');
     try {
@@ -492,7 +493,7 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
         const form = await readForm(req, site.origin);
         const email = normalizeEmail(form.get('email'));
         const session = await limitedLogin(email, () => auth.login(email, form.get('password'), cookie));
-        if (!session) return loginPage(res, { status: 401, message: '이메일 또는 비밀번호를 확인해 주세요.', firstRun: setupOpen() });
+        if (!session) return loginPage(res, { status: 401, message: '이메일 또는 비밀번호를 확인해 주세요.', firstRun: setupOpen(), email: String(form.get('email') ?? '').slice(0, 254) });
         return redirect(res, officeHome, session);
       }
       if (pathName === '/auth/logout' && req.method === 'POST') {
@@ -509,6 +510,8 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
         if (pathName === '/auth/password') return await postPassword(req, res, cookie);
       }
       if (!['GET', 'HEAD'].includes(req.method)) return send(res, 405, '지원하지 않는 요청입니다.');
+      // 아직 아무도 없는 서버는 첫 설정부터 연다.
+      if (['/', '/office', '/office/', officeHome].includes(pathName) && setupOpen()) return redirect(res, '/auth/setup');
       if (pathName === '/' || pathName === '/office' || pathName === '/office/') return redirect(res, officeHome);
       if (pathName === '/demo' || pathName === '/demo/') return redirect(res, '/demo/index.html');
       if (pathName === '/signin-with-chatgpt') return redirect(res, '/auth/login');

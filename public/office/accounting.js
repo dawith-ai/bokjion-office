@@ -88,7 +88,7 @@ function renderAccounting(box){
   box.querySelectorAll('form[data-action="expense_pay"],form[data-action="income_receive"]').forEach(f=>{
     f.addEventListener('submit',event=>{
       const x=rows.find(r=>r.doc_id===f.elements.resolutionId.value);
-      if(!confirm(x.party+' · '+money(x.amount)+' · '+f.elements.settlementDate.value+(f.elements.bankId?.value?' · '+bankName(f.elements.bankId.value):'')+'\n실제 '+(x.expense_id?'지급':'수납')+'을 확인하고 분개하시겠습니까? 기록은 취소할 수 없습니다.')){
+      if(!confirm(x.party+' · '+money(x.amount)+' · '+f.elements.settlementDate.value+(f.elements.bankId?.value?' · '+bankName(f.elements.bankId.value):'')+'\n실제 '+(x.expense_id?'지급':'수납')+'을 확인하고 장부에 적을까요? 적은 뒤에는 고칠 수 없으니 날짜와 통장을 다시 봐 주세요.')){
         event.preventDefault();event.stopPropagation();
       }
     });

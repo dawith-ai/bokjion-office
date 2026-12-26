@@ -107,8 +107,9 @@ function renderHrAdvanced(box) {
   const settingsReason=field('설정 사유','reason','maxlength="500"');
   const leaveRows=(admin?data.members:data.members.filter(x=>x.user_id===data.user.id)).map(x=>{
     const r=rows.find(a=>a.user_id===x.user_id);
-    return [esc(x.name),r?.allocated==null?'미설정':duration(r.allocated),duration(r?.approved||0),
-      duration(r?.pending||0),r?.remaining==null?'—':duration(r.remaining)];
+    const h=(orgSettingsNow().memberHours||[]).find(y=>y.userId===x.user_id)||orgSettingsNow().workHours,day=(clockMinutes(h.end)-clockMinutes(h.start)+1440)%1440-h.breakMinutes,both=n=>+(n/day).toFixed(2)+'일<br><small class="muted">'+duration(n)+'</small>';
+    return [esc(x.name),r?.allocated==null?'미설정':both(r.allocated),both(r?.approved||0),
+      both(r?.pending||0),r?.remaining==null?'—':both(r.remaining)];
   });
   const on=orgModuleOn('hr'),allocate=admin&&on?boxDetails('연차 부여량 설정',
     form('hr_allocate',choice('직원','userId',memberOpts())+'<div class="form-grid">'+
@@ -116,7 +117,7 @@ function renderHrAdvanced(box) {
       field('연간 총 부여 시간','hours','type="number" min="0" max="8784"')+
       field('추가 분','extra','type="number" min="0" max="59" value="0"')+'</div>'+
       settingsReason+'<p class="muted">기존 부여량을 입력한 연간 총량으로 변경합니다.'+(hireBasis()?' 연도에는 그 기간이 시작하는 해를 넣으세요.':'')+'</p>','부여량 저장')):'';
-  const setup=admin&&reports.length?boxDetails('월별 보상 방식 지정',
+  const setup=admin&&reports.length?boxDetails('월별 보상 방식 지정 (수당 또는 보상휴가)',
     form('hr_mode',choice('직원','userId',reports.map(x=>[x.user_id,name(x.user_id)]))+
       choice('보상 방식','mode',Object.entries(modes))+settingsReason,'보상 방식 저장')):'';
   const fix=form('hr_correction','<div class="form-grid">'+field('출근일','workDate','type="date"')+
@@ -135,7 +136,7 @@ function renderHrAdvanced(box) {
     '<section class="panel"><h2>'+esc(hrMonth)+' 초과근무 보상 현황</h2>'+
     table(['직원','승인 건수','실제 시간','보상 방식'],reports.map(r=>[
       esc(name(r.user_id)),fmt(r.reports),duration(r.minutes),esc(modes[r.mode]||'미지정')]))+
-    '<p class="muted">근무 시작 월별 승인된 결과보고만 합산합니다. 보상 방식은 관리용 분류입니다. 수당 계산·지급이나 보상휴가 부여는 별도로 처리해 주세요.</p></section>'+setup+
+    '<p class="muted">근무 시작 월별 승인된 결과보고만 합산합니다. 수당으로 정한 시간은 급여 초안에 저절로 들어갑니다. 보상휴가로 정했으면 연차 부여량에 직접 더해 주세요.'+(admin&&reports.some(r=>!r.mode)?' <strong>아래에서 보상 방식을 정하지 않은 직원은 급여에 들어가지 않습니다.</strong>':'')+'</p></section>'+setup+
     (on?boxDetails('출퇴근 누락·정정 신청',fix):'')+
     '<section class="panel"><h2>'+esc(hrMonth)+' 출퇴근 정정 내역</h2>'+
     table(['근무일','직원','기존','정정 요청','결재','반영'],fixes)+

@@ -7,7 +7,7 @@ const helpGroups=[
   ['buy','물건을 사거나 돈을 써야 해요','구입 지출 품의 영수증 결제 비용 강사비',['<strong>쓰기 전에</strong> 지출 품의를 올립니다. 무엇을, 왜, 얼마에 사는지 적고 어느 예산으로 낼지 고릅니다.','결재가 끝나면 삽니다. 영수증과 세금계산서는 꼭 챙깁니다.','결재가 끝난 품의서를 열어 <strong>영수증·증빙 더 붙이기</strong>로 영수증 사진을 붙입니다. 종이 영수증은 회계 담당에게 넘깁니다. 돈을 보내고 장부에 적는 일은 회계 담당이 합니다.'],['지출 품의 쓰기',helpForm('budget','expense_submit')],'budget'],
   ['rest','휴가를 쓰고 싶어요','연차 반차 휴무 쉬는 날 병가 경조사 공가 예비군',['연차인지 병가·경조휴가·공가인지 고릅니다. 연차가 아닌 휴가는 연차에서 빠지지 않습니다.','휴가 신청에서 종일이나 오전·오후 반차를 고르고 날짜를 넣습니다. 여러 날 쉬면 끝나는 날도 넣습니다.','결재할 사람을 고르고 올립니다.','결재가 끝나야 휴가가 정해집니다. 남은 연차는 같은 화면 아래에 나옵니다.','신청 가능한 시간이 없다고 나오면 관리자에게 연차를 넣어 달라고 하세요.'],['휴가 신청하기','data-help-hr="leave"'],'hr'],
   ['unrest','휴가를 취소하고 싶어요','휴가 변경 철회 일정 바뀜',['결재가 아직 시작되지 않았으면 올린 문서를 열어 회수합니다.','결재가 끝났으면 휴가 신청서를 열고 <strong>휴가 취소 신청</strong>을 누릅니다. 여러 날이면 취소할 날만 고릅니다.','결재가 진행 중이면 지금 차례인 결재자에게 반려해 달라고 합니다.','취소도 결재가 끝나야 반영됩니다. 그때 연차가 돌아옵니다.'],['근태 화면 열기','data-tab="hr"'],'hr'],
-  ['late','늦게까지 일해야 해요','야근 초과근무 시간외 수당 주말근무',['<strong>일하기 전에</strong> 초과근무를 신청합니다.','결재가 끝나면 일합니다.','일한 뒤 결과보고에 실제 시간을 적습니다. 결과보고까지 결재가 끝나야 시간으로 셉니다.'],['초과근무 신청하기','data-help-hr="overtime"'],'hr'],
+  ['late','늦게까지 일해야 해요','야근 초과근무 시간외 수당 주말근무',['<strong>일하기 전에</strong> 초과근무를 신청하고 결재가 끝나면 일합니다.','갑자기 일해서 미리 올리지 못했으면 일한 날부터 31일 안에 신청합니다.','일한 뒤 결과보고에 실제 시간을 적습니다. 결과보고까지 결재가 끝나야 시간으로 셉니다.'],['초과근무 신청하기','data-help-hr="overtime"'],'hr'],
   ['payslip','급여명세서를 보고 싶어요','월급 급여 명세서 공제 세금 4대보험',['급여 담당자가 확정하면 홈에 알림이 뜹니다.','급여 화면에서 달을 골라 명세서를 엽니다. 인쇄하거나 PDF로 저장할 수 있습니다.','금액이 이상하면 급여 담당자에게 물어보세요.'],['급여 화면 열기','data-tab="payroll"'],'hr'],
   ['clock','출근이나 퇴근을 제때 못 눌렀어요','출퇴근 지각 정정 기록',['출근을 늦게 눌렀으면 지금 출근하기를 누르고, 퇴근까지 누른 뒤에 고칩니다.','어제 퇴근을 잊었으면 오늘 출근하기를 먼저 누릅니다.','근태·초과근무 화면 아래 출퇴근 누락·정정 신청에 실제 출근 시각, 퇴근 시각, 까닭을 적습니다.','결재가 끝나면 관리자가 기록에 반영합니다.'],['근태 화면 열기','data-tab="hr"'],'hr'],
   ['trip','출장이나 외근을 가요','교육 방문 차량 운행',['문서 쓰기 맨 위의 기관 맞춤 양식에서 출장이나 외근 양식을 고릅니다. 없으면 일반 기안으로 씁니다.','언제, 어디로, 왜 가는지 적고 결재를 받습니다.','다녀와서 결과를 업무일지나 일반 기안으로 남깁니다.'],['문서 쓰기','data-tab="write"']]
@@ -22,7 +22,7 @@ const helpGroups=[
   ['done','프로그램이 끝났어요','결과보고 정산 만족도',['사업 결과보고를 고릅니다.','계획과 실제를 나란히 적습니다. 인원과 집행액은 숫자로 씁니다.'],['사업 결과보고 쓰기','data-help-write="사업 결과보고"']],
   ['wait','올린 문서가 어디까지 갔는지 궁금해요','진행 결재 차례 회수 취소',['홈의 내가 올린 문서에 지금 누구 차례인지 나옵니다.','아직 아무도 결재하지 않았으면 문서를 열어 회수할 수 있습니다.'],['내 문서 보기','data-doc-scope="mine"']],
   ['notify','결재할 문서가 오면 바로 알고 싶어요','알림 휴대폰 푸시 소식',['홈 아래쪽 알림에서 <strong>이 기기에서 알림 받기</strong>를 누르고, 브라우저가 물으면 허용합니다.','아이폰은 사파리의 공유 단추에서 홈 화면에 추가한 뒤, 새로 생긴 복지온을 열어 켭니다.','여럿이 쓰는 컴퓨터에서는 켜지 마세요. 로그아웃하면 멈춥니다.'],['홈 열기','data-tab="home"']],
-  ['back','문서가 반려됐어요','반려 거절 다시 수정',['반려는 고쳐서 다시 올리라는 뜻입니다. 문서를 열면 까닭이 나옵니다.','<strong>고쳐서 다시 올리기</strong>를 누르면 쓴 내용이 새 문서로 옮겨집니다. 고친 뒤 결재를 다시 요청합니다.','붙임서류는 다시 붙여야 합니다. 휴가와 초과근무는 신청 화면에서 새로 적습니다.'],['내 문서 보기','data-doc-scope="mine"']],
+  ['back','문서가 반려됐어요','반려 거절 다시 수정',['반려는 고쳐서 다시 올리라는 뜻입니다. 문서를 열면 까닭이 나옵니다.','<strong>고쳐서 다시 올리기</strong>를 누르면 쓴 내용이 새 문서로 옮겨집니다. 고친 뒤 결재를 다시 요청합니다.','휴가와 초과근무도 날짜와 까닭이 신청 화면으로 옮겨집니다. 붙임서류는 다시 붙여야 합니다.'],['내 문서 보기','data-doc-scope="mine"']],
   ['paper','재직증명서가 필요해요','경력증명서 은행 제출',['직원 화면에서 증명서를 신청합니다.','결재가 끝나면 인쇄합니다. 생년월일은 손으로 적습니다.'],['직원 화면 열기','data-tab="members"']]
  ]],
  ['결재하는 사람',[
@@ -91,7 +91,7 @@ function helpFind(value){
 }
 function helpClick(b){const d=b.dataset;
  if(d.help){helpOpen=d.help;show('help');return true}
- if(d.helpHr){hrType=d.helpHr;show('hr');if(d.again)rewriteOf={id:d.again,type:d.helpHr};const f=main.querySelector('form[data-action="hr_submit"]');f?.scrollIntoView({block:'start'});f?.querySelector('input:not([type=hidden]),select')?.focus({preventScroll:true});return true}
+ if(d.helpHr){const again=d.again&&lookupDoc(d.again);hrType=d.helpHr;show('hr');const f=main.querySelector('form[data-action="hr_submit"]');if(d.again){rewriteOf={id:d.again,type:d.helpHr};hrRefill(f,again)}f?.scrollIntoView({block:'start'});f?.querySelector('input:not([type=hidden]),select')?.focus({preventScroll:true});return true}
  if(d.helpWrite){show('write');const kind=[...main.querySelectorAll('input[name="kind"]')].find(x=>x.value===d.helpWrite);if(kind){kind.checked=true;kind.dispatchEvent(new Event('change',{bubbles:true}));
   // 종류만 고른 빈 문서는 임시저장하지 않는다.
   clearTimeout(saveTimer);savedKey=null;beginComposer()}main.querySelector('#title')?.focus();return true}
@@ -100,6 +100,15 @@ function helpClick(b){const d=b.dataset;
  if('assistInsert'in d){assistInsert(b);return true}
  if('kindExample'in d){fillExample();return true}
  return false;
+}
+// 반려된 근태 신청의 날짜, 시간, 사유를 새 신청 칸에 옮긴다. 사유는 본문에서 서버가 붙인 줄 다음에 있다.
+function hrRefill(f,doc){
+ const rows=(data.modules.hr||[]).filter(x=>x.doc_id===doc?.id).sort((a,b)=>a.start<b.start?-1:1),x=rows[0];if(!f||!x)return;
+ const lines=doc.body.split('\n'),at=lines.findIndex(l=>/^휴게 \d+분/.test(l)),put=(k,v)=>{if(f.elements[k]&&v!=null)f.elements[k].value=v};
+ put('leaveType',x.leave_type||'');put('parentId',x.parent_id);put('workDate',x.work_date);if(rows.length>1)put('endDate',rows.at(-1).work_date);
+ put('start',x.start.slice(11,16));put('end',x.end.slice(11,16));put('breakMinutes',x.break_minutes);if(f.elements.breakMinutes)f.elements.breakMinutes.dataset.edited='1';
+ put('reason',lines.slice(at+1).filter(l=>!/^(신청 \d+분 \/|그 주 예상 근무|쉬는 근무일 \d+일:|근무를 마친 뒤에 올린)/.test(l)).join('\n'));
+ if(rows.length>1)void leaveSpan(f);say('반려된 신청의 내용을 옮겼습니다. 고친 뒤 결재할 사람을 확인하고 올리세요.');
 }
 // 반려된 지출 품의의 내용을 새 품의 칸에 옮긴다. 본문의 첫 다섯 줄은 서버가 붙인 항목이다.
 function expenseAgain(id){

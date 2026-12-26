@@ -22,7 +22,8 @@ function boardView(){
   (reads?'<h3>읽음 확인 '+done.length+' / '+reads.length+'명</h3><p>'+(left.length?'<strong>아직 읽지 않음:</strong> '+left.map(r=>esc(name(r.user_id))).join(', '):reads.length?'모두 읽었습니다.':'다른 직원이 아직 없습니다.')+'</p>'+(done.length?'<details class="doc-history"><summary>읽은 직원과 시각</summary><ul>'+done.map(r=>'<li>'+esc(name(r.user_id))+' <span class="muted">'+date(r.read_at)+'</span></li>').join('')+'</ul></details>':''):'')+
   '<div class="actions">'+(may&&boardPoster()?'<button type="button" data-board-change>고치기</button><button type="button" class="danger" data-board-delete>지우기</button>':'')+'<button type="button" data-board-close>닫기</button></div></article>';
 }
-function boardLeave(){const f=main.querySelector('form[data-action=announce_save]');return !f||![f.elements.title,f.elements.body].some(x=>x.value!==x.defaultValue)||confirm('쓰던 공지가 저장되지 않았습니다. 지우고 계속할까요?')}
+const boardDirty=()=>{const f=main.querySelector('form[data-action=announce_save]');return !!f&&[f.elements.title,f.elements.body].some(x=>x.value!==x.defaultValue)};
+function boardLeave(){return !boardDirty()||confirm('쓰던 공지가 저장되지 않았습니다. 지우고 계속할까요?')}
 async function openAnnouncement(id){
  if(busy||!boardLeave()||!leaveComposer())return;busy=true;const forOrg=org;
  try{
