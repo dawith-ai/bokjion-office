@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const [step, data] = process.argv.slice(2), url = 'http://127.0.0.1:8080', password = 'install check secret phrase';
+const [step, data, url = 'http://127.0.0.1:8080'] = process.argv.slice(2), password = 'install check secret phrase';
 const must = (ok, what) => { if (!ok) { console.error('실패: ' + what); process.exit(1); } console.log('확인: ' + what); };
 const post = (route, body) => fetch(url + route, { method: 'POST', redirect: 'manual', headers: { origin: url }, body: new URLSearchParams(body) });
 const code = join(data, 'setup-code.txt');
