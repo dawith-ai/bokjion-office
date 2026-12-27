@@ -67,17 +67,20 @@ function redirect(res, path, cookie) {
 function page(res, status, title, content, headers = {}) {
   send(res, status, `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Dawith 복지온 · ${title}</title>
-<link rel="icon" href="/brand/dawith-ci.webp"><link rel="stylesheet" href="/office/office.css?v=26"></head><body>
+<link rel="icon" href="/brand/dawith-ci.webp"><link rel="stylesheet" href="/office/office.css?v=27"></head><body>
 <a class="skip" href="#main">본문 바로가기</a><header><a class="brand" href="/" aria-label="Dawith 복지온 홈"><img src="/brand/dawith-ci.webp" alt="" width="38" height="38"><span class="brand-text"><strong>복지온</strong><small>by Dawith</small></span></a></header>
 <main id="main"><section class="panel"><h1>${title}</h1>${content}</section></main></body></html>`,
   { 'Content-Type': mime['.html'], ...headers });
 }
 
 const alertHtml = message => message ? `<p class="notice" role="alert">${escapeHtml(message)}</p>` : '';
+// 비밀번호 칸 아래에 두는 보이기 칸. 스크립트가 꺼져 있으면 칸만 남고 입력에는 영향이 없다.
+const showPassword = `<label class="check"><input type="checkbox" onchange="for (const x of this.form.querySelectorAll('[name^=password],[name=current]')) x.type = this.checked ? 'text' : 'password'"> 비밀번호 보이기</label>`;
 const newPasswordFields = `
 <label for="password">새 비밀번호</label><input id="password" name="password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" aria-describedby="password-help" required>
-<p class="muted" id="password-help">12자 이상. 기억하기 쉬운 문장도 좋습니다.</p>
-<label for="password2">새 비밀번호 다시 입력</label><input id="password2" name="password2" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required>`;
+<p class="muted" id="password-help">12자 이상. 나만 아는 문장을 띄어 써도 됩니다.</p>
+<label for="password2">새 비밀번호 다시 입력</label><input id="password2" name="password2" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required>
+${showPassword}`;
 
 function loginPage(res, { status = 200, message = '', firstRun = false, email = '' } = {}) {
   page(res, status, '기관 업무공간 로그인', `
@@ -87,6 +90,7 @@ ${alertHtml(message)}
 <form method="post" action="/auth/login">
 <label for="email">이메일</label><input id="email" name="email" type="email" maxlength="254" autocomplete="username" value="${escapeHtml(email)}" required>
 <label for="password">비밀번호</label><input id="password" name="password" type="password" maxlength="1024" autocomplete="current-password" required>
+${showPassword}
 <div class="actions"><button class="primary">로그인</button><a href="/demo/index.html">전체 기능 체험판</a></div>
 </form>
 <p class="muted"><strong>비밀번호를 잊으셨나요?</strong> 기관 관리자에게 "비밀번호 재설정 링크"를 보내 달라고 하세요. 직원 화면의 내 이름 옆에서 만들 수 있습니다.</p>`);
@@ -115,6 +119,7 @@ if (given) { document.getElementById('code').value = given[1]; document.getEleme
 function signupPage(res, token, email, { status = 200, message = '', name = '' } = {}) {
   page(res, status, '직원 계정 만들기', `
 <p>기관 관리자가 보낸 가입 링크입니다. 이름과 비밀번호를 정하면 바로 로그인됩니다. 이어서 기관 업무공간이 열립니다.</p>
+<p class="notice" id="kakao" hidden>카카오톡 안에서 열렸습니다. 다음에도 쉽게 열도록 <a>인터넷 앱으로 열어</a> 가입하세요.</p>
 ${alertHtml(message)}
 <form method="post" action="/auth/signup">
 <input type="hidden" name="token" value="${escapeHtml(token)}">
@@ -122,7 +127,11 @@ ${alertHtml(message)}
 <label for="name">이름</label><input id="name" name="name" maxlength="80" autocomplete="name" value="${escapeHtml(name)}" required>
 ${newPasswordFields}
 <div class="actions"><button class="primary">계정 만들고 시작하기</button></div>
-</form>`);
+</form>
+<script>
+// 카카오톡 안의 화면은 홈 화면에 추가할 수 없고 로그인도 따로 남는다.
+if (/KAKAOTALK/i.test(navigator.userAgent)) { const box = document.getElementById('kakao'); box.hidden = false; box.querySelector('a').href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.origin + '/auth/signup?token=' + document.querySelector('[name=token]').value); }
+</script>`);
 }
 
 function resetPage(res, token, email, { status = 200, message = '' } = {}) {

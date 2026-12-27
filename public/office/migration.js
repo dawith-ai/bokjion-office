@@ -18,7 +18,7 @@ const migTypes={
    ...migMonths.map(n=>['plan'+n,n+'월목표',[n+'월계획','목표'+n+'월','계획'+n+'월'],{number:true}]),
    ...migMonths.map(n=>['actual'+n,n+'월실적',[n+'월','실적'+n+'월'],{number:true}])]},
  staff:{label:'직원 초대',tab:'members',key:['email'],keyLabel:'이메일이',total:[],
-  note:'로그인에 쓸 이메일이 필요합니다. 역할은 일반 직원, 결재 관리자, 회계 담당 중 하나이고 비우면 일반 직원입니다. 메일은 보내지 않으며, 직원이 같은 이메일로 로그인해 초대를 수락합니다.',example:['직원 이메일로 수정','일반 직원',''],
+  note:'로그인에 쓸 이메일이 필요합니다. 역할은 일반 직원, 결재 관리자, 회계 담당 중 하나이고 비우면 일반 직원입니다. 메일은 보내지 않습니다. 등록한 뒤 직원 메뉴에서 가입 링크를 복사해 보내세요.',example:['직원 이메일로 수정','일반 직원',''],
   fields:[['email','이메일',['메일','email','e-mail','로그인이메일'],{required:true}],['role','역할',['권한'],{}],['department','부서명',['부서','소속','팀','팀명'],{}]]},
  leave:{label:'연차 부여',tab:'hr',key:['member'],keyLabel:'직원이',total:[],
   note:'직원은 이름이나 이메일로 적으세요. 남은 일수가 아니라 그해에 부여한 전체 일수를 0.5일 단위로 적습니다. 이미 부여한 직원은 근태·초과근무 메뉴에서 고치세요.',example:['직원 이름으로 수정',15],
@@ -269,7 +269,7 @@ function migrationCommit(f){
   }
   await load();const next=migForm();if(!next||org!==data.organization?.id)return;
   next.elements.type.value=type;next.elements.year.value=year||next.elements.year.value;migrationTypeChanged(next);
-  const done=migPart(next,'result');done.innerHTML='<h3>등록했습니다</h3><p>'+label+' '+count+'건을 등록했습니다.'+(type==='staff'?' 직원이 같은 이메일로 로그인해 초대를 수락하면 참여합니다.':'')+'</p><div class="actions"><button type="button" data-tab="'+migTypes[type].tab+'">등록한 자료 보기</button></div>';migFocus(done);
+  const done=migPart(next,'result');done.innerHTML='<h3>등록했습니다</h3><p>'+label+' '+count+'건을 등록했습니다.'+(type==='staff'?' 직원 메뉴에서 가입 링크를 복사해 한 명씩 보내세요.':'')+'</p><div class="actions"><button type="button" data-tab="'+migTypes[type].tab+'">등록한 자료 보기</button></div>';migFocus(done);
  });
 }
 async function migDownload(title,rows){

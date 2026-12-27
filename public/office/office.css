@@ -408,3 +408,4 @@ select:not([multiple]){-webkit-appearance:none;appearance:none;padding-right:34p
 @media(max-width:760px) and (max-height:480px){.composer-panel form>.actions{position:static}}
 /* 휴대폰에서 200%로 키웠을 때 */
 @media(max-width:300px){.subtabs{margin-inline:-10px;padding-inline:10px}#news:not(:empty){flex-wrap:wrap}#news>div{flex:1 0 100%;margin:0}header{position:static;height:auto;flex-wrap:wrap;gap:6px 12px;padding:8px 12px}.headlinks{flex-wrap:wrap;gap:4px 12px;white-space:normal}main,.workarea{padding-inline:10px}h1{font-size:20px;word-break:keep-all}.clock,.clock dl,.home-top,.row{flex-wrap:wrap}.clock button{width:100%}.todo li{grid-template-columns:minmax(0,1fr)}.mobile-tabs button{font-size:11px;word-break:keep-all}.flat-stats{grid-template-columns:minmax(0,1fr)}}
+[data-leave-part][aria-pressed=true]{background:var(--tint);border-color:var(--brand);color:var(--brand);font-weight:650}

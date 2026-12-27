@@ -11,7 +11,7 @@ function inviteLinkButton(email) {
   return `<button type="button" data-invite-link="${esc(email)}">가입 링크 복사</button>`;
 }
 
-async function copyAccountLink(b, path, body, label, life) {
+async function copyAccountLink(b, path, body, label, life, words) {
   b.disabled = true;
   try {
     const r = await fetch(path, {
@@ -21,8 +21,10 @@ async function copyAccountLink(b, path, body, label, life) {
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || label + '를 만들지 못했습니다.');
     try {
-      await navigator.clipboard.writeText(d.url);
-      say(`${label}를 복사했습니다. ${life} 안에 한 번만 쓸 수 있습니다. 메신저나 문자로 직원에게 전달하세요.`);
+      await navigator.clipboard.writeText(`${words}\n${d.url}\n${life} 안에 한 번만 쓸 수 있습니다.`);
+      say(/^http:\/\/(localhost|127\.|\[::1\])/.test(d.url)
+        ? `${label}를 복사했지만 아직 이 컴퓨터에서만 열립니다. 홈의 시작 안내에서 “직원도 쓸 수 있게 하기”를 먼저 하고, 링크를 새로 복사해 보내세요.`
+        : `${label}를 복사했습니다. 카카오톡이나 문자에 붙여넣어(Ctrl+V) 직원에게 보내세요. ${life} 안에 한 번만 쓸 수 있습니다.`);
     } catch {
       // HTTP 접속이거나 브라우저가 복사를 막은 경우
       if (b.nextElementSibling?.matches('[data-invite-url]')) b.nextElementSibling.remove();
@@ -43,13 +45,23 @@ function resetLinkButton(userId) {
 function inviteLinkClick(b) {
   if ('resetLink' in b.dataset) {
     if (confirm('새 비밀번호를 정하는 링크를 만들까요? 발급한 사실은 활동 기록에 남습니다.')) {
-      void copyAccountLink(b, '/auth/reset-link', { userId: b.dataset.resetLink }, '비밀번호 재설정 링크', '24시간');
+      void copyAccountLink(b, '/auth/reset-link', { userId: b.dataset.resetLink }, '비밀번호 재설정 링크', '24시간', '복지온 비밀번호를 다시 정하는 링크입니다. 눌러서 새 비밀번호를 정하세요.');
     }
     return true;
   }
   if (!('inviteLink' in b.dataset)) return false;
-  void copyAccountLink(b, '/auth/invite-link', { email: b.dataset.inviteLink }, '가입 링크', '7일');
+  void copyAccountLink(b, '/auth/invite-link', { email: b.dataset.inviteLink }, '가입 링크', '7일', `${data.organization?.name || ''} 복지온 가입 링크입니다. 눌러서 이름과 비밀번호를 정하세요.`.trim());
   return true;
+}
+// 초대하면 바로 가입 링크까지 복사한다.
+async function inviteStaff(b) {
+  const email = String(b.email).trim().toLowerCase(), has = () => data.invitations.some(i => i.email.toLowerCase() === email);
+  if (has()) return say('이미 초대한 이메일입니다. 아래에서 가입 링크 복사를 누르세요.');
+  await action(b);
+  if (!has()) return;
+  if (!await inviteLinkSupported()) return say('초대했습니다. 가입 링크는 기관에 설치한 복지온에서 복사됩니다.');
+  const button = [...document.querySelectorAll('[data-invite-link]')].find(x => x.dataset.inviteLink.toLowerCase() === email);
+  if (button) inviteLinkClick(button);
 }
 
 function retireButton(m) {
