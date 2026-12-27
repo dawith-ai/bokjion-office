@@ -61,8 +61,16 @@ test('an older database is saved before its structure changes', async t => {
 test('the setup code file exists only until the first account, and backup status is for the manager', async t => {
   let server;
   const root = temporary(t, () => new Promise(done => server.close(done))), path = join(root, 'data', 'office.sqlite'), code = join(root, 'data', 'setup-code.txt');
-  const started = await startServer({ path, port: 0, backups: true }), { url, setupCode } = started;
-  server = started.server;
+  // 다시 켜도 같은 코드를 쓰고, 설치 도우미가 미리 넣은 코드도 받는다. 모양이 틀린 코드는 새로 만든다.
+  const boot = async () => { const s = await startServer({ path, port: 0, backups: true }); server = s.server; return s; };
+  const stop = () => new Promise(done => server.close(done));
+  const first = (await boot()).setupCode; await stop();
+  assert.equal((await boot()).setupCode, first); await stop();
+  writeFileSync(code, 'ABCD-2345\n');
+  assert.equal((await boot()).setupCode, 'ABCD2345'); await stop();
+  writeFileSync(code, '1234\n');
+  const { url, setupCode } = await boot();
+  assert.match(setupCode, /^[A-HJKMNP-Z2-9]{8}$/);
   assert.equal(readFileSync(code, 'utf8').replace(/\W/g, ''), setupCode);
   const post = (route, body) => fetch(url + route, { method: 'POST', redirect: 'manual', headers: { origin: url }, body: new URLSearchParams(body) });
   const secret = 'test only secret phrase';

@@ -26,7 +26,9 @@ const register = async (page, name) => { await page.fill('[name=name]', name); a
 try {
   const boss = await person('admin');
   await boss.goto(url + '/'); must(boss.url().endsWith('/auth/setup'), '빈 서버는 기관 만들기로 열림', boss.url());
-  await boss.fill('[name=code]', readFileSync(codeFile, 'utf8').trim()); await boss.fill('[name=org]', '햇살지역아동센터'); await boss.fill('[name=email]', 'a@example.org');
+  // 설치 파일처럼 주소에 코드를 붙여 연다.
+  await boss.goto('about:blank'); await boss.goto(url + '/auth/setup#code=' + readFileSync(codeFile, 'utf8').trim()); must(await boss.isHidden('[name=code]'), '설정 코드가 저절로 들어감');
+  await boss.fill('[name=org]', '햇살지역아동센터'); await boss.fill('[name=email]', 'a@example.org');
   await register(boss, '김관리'); must(/햇살지역아동센터/.test(await boss.innerText('header')), '기관 이름이 화면 위에 나옴'); await boss.shot('home', true);
 
   await boss.menu('settings'); await boss.click('[data-org-tab="display"]');

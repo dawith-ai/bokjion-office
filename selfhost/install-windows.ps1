@@ -4,7 +4,8 @@
 param(
   [string]$Target = 'C:\bokjion',
   [string]$Address = '',      # 예: https://office.example.org
-  [switch]$NoBrowser
+  [switch]$NoBrowser,
+  [switch]$Staff              # 묻지 않고 직원 접속까지 준비한다.
 )
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
@@ -31,9 +32,67 @@ function Find-Node {
   return $null
 }
 
+# 직원이 다른 기기에서 여는 HTTPS 주소를 Tailscale Funnel로 만든다. 도메인과 공유기 설정이 필요 없고, 직원은 아무것도 설치하지 않는다.
+# 이 도구가 경고를 적어도 멈추지 않게 한다.
+function Get-ToolText($tool, [string[]]$arguments) { $ErrorActionPreference = 'Continue'; & $tool @arguments 2>$null | Out-String }
+function Get-TailscaleStatus($tool) { try { Get-ToolText $tool @('status', '--json') | ConvertFrom-Json } catch { $null } }
+# 로그인이나 허용이 필요하면 도구가 주소를 적고 기다린다. 그 주소를 브라우저로 열어 준다.
+function Invoke-WithBrowser($tool, [string]$arguments, $folder) {
+  $out = Join-Path $folder ([guid]::NewGuid()); $err = "$out.err"
+  $run = Start-Process $tool -ArgumentList $arguments -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow -PassThru
+  $null = $run.Handle; $seen = ''
+  for ($i = 0; $i -lt 900 -and -not $run.HasExited; $i++) {
+    $text = (Get-Content $out, $err -Raw -ErrorAction SilentlyContinue) -join ' '
+    if ($text -match 'https://login\.tailscale\.com/[^\s"]+' -and $Matches[0] -ne $seen) {
+      $seen = $Matches[0]
+      Write-Host "     브라우저가 열리면 로그인하거나 허용하는 단추를 누르세요. 두 번 열릴 수 있습니다. 열리지 않으면 이 주소를 여세요: $seen" -ForegroundColor Yellow
+      if (-not $NoBrowser) { Start-Process $seen }
+    }
+    Start-Sleep -Seconds 1
+  }
+  if (-not $run.HasExited) { $run.Kill(); throw '15분 동안 허용되지 않았습니다.' }
+  if ($run.ExitCode -ne 0) { throw ((Get-Content $err -Raw -ErrorAction SilentlyContinue) + " (코드 $($run.ExitCode))") }
+}
+function Connect-Staff([bool]$again) {
+  $tool = "$env:ProgramFiles\Tailscale\tailscale.exe"
+  $work = Join-Path $env:SystemRoot ('Temp\bokjion-' + [guid]::NewGuid())
+  New-Item -ItemType Directory $work | Out-Null
+  try {
+    # 다른 사용자가 설치 파일을 바꿔치지 못하게 한다.
+    Invoke-Checked icacls @($work, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F')
+    if (-not (Test-Path $tool)) {
+      Write-Host '     연결 프로그램(Tailscale)을 받습니다. 몇 분 걸릴 수 있습니다.'
+      [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+      $ProgressPreference = 'SilentlyContinue'
+      $cpu = 'amd64'; if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { $cpu = 'arm64' }
+      $site = 'https://pkgs.tailscale.com/stable'
+      $file = (Invoke-WebRequest "$site/?mode=json" -UseBasicParsing).Content | ConvertFrom-Json | ForEach-Object { $_.MSIs.$cpu }
+      Invoke-WebRequest "$site/$file" -OutFile "$work\t.msi" -UseBasicParsing
+      $sign = Get-AuthenticodeSignature "$work\t.msi"
+      if ($sign.Status -ne 'Valid' -or $sign.SignerCertificate.Subject -notmatch 'O="?Tailscale Inc') { throw '받은 파일이 온전하지 않습니다.' }
+      $setup = Start-Process msiexec.exe -ArgumentList '/i', "`"$work\t.msi`"", '/qn', '/norestart', 'TS_NOLAUNCH=1', 'TS_UNATTENDEDMODE=always' -Wait -PassThru
+      if ($setup.ExitCode -notin 0, 3010) { throw "설치 코드 $($setup.ExitCode)" }
+    }
+    # 방금 설치했으면 켜질 때까지 잠시 기다린다.
+    for ($i = 0; $i -lt 30 -and -not ($status = Get-TailscaleStatus $tool); $i++) { Start-Sleep -Seconds 1 }
+    if (-not $status -or $status.BackendState -ne 'Running') { Invoke-WithBrowser $tool 'up --unattended --hostname=bokjion' $work }
+    else { Invoke-Checked $tool @('set', '--unattended') }
+    # 이 컴퓨터에서 이미 다른 것을 공개하고 있으면 덮어쓰지 않는다.
+    $shared = Get-ToolText $tool @('serve', 'status', '--json')
+    if ($shared -match '"Proxy"' -and $shared -notmatch '"http://(127\.0\.0\.1|localhost):8080"') { throw '이 컴퓨터의 Tailscale을 이미 다른 일에 쓰고 있습니다.' }
+    # 다시 로그인할 때, 기관 안에서만 열리게 해 둔 주소는 인터넷에 열지 않는다.
+    if (-not ($again -and $shared -match '"Proxy"' -and $shared -notmatch '"AllowFunnel"')) { Invoke-WithBrowser $tool 'funnel --bg --yes 8080' $work }
+    $name = "$((Get-TailscaleStatus $tool).Self.DNSName)".TrimEnd('.').ToLowerInvariant()
+    if ($name -notmatch '^[a-z0-9-]+\.[a-z0-9-]+\.ts\.net$') { throw '주소를 받지 못했습니다.' }
+    # 이 컴퓨터가 잠들면 직원이 들어올 수 없다.
+    foreach ($kind in 'standby-timeout-ac', 'hibernate-timeout-ac') { & powercfg.exe /change $kind 0 | Out-Null }
+    return "https://$name"
+  } finally { Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 $identity = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $identity.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-  Stop-WithMessage '관리자 권한이 필요합니다. install-windows.cmd를 더블클릭하고 "예"를 눌러 주세요.'
+  Stop-WithMessage '관리자 권한이 필요합니다. 설치 파일을 두 번 누르고 "예"를 눌러 주세요.'
 }
 $Address = $Address.TrimEnd('/').ToLowerInvariant()
 if ($Address -and $Address -notmatch '^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d+)?$' -or $Address -like '*:443') { Stop-WithMessage '주소는 https://office.example.org 처럼 넣어 주세요.' }
@@ -62,25 +121,56 @@ if (-not $node) {
   } catch { Write-Host "     자동으로 설치하지 못했습니다: $($_.Exception.Message)" }
   finally { Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue }
   $node = Find-Node
-  if (-not $node -and $restart) { Stop-WithMessage 'Node.js를 설치했습니다. 컴퓨터를 다시 시작한 뒤 install-windows.cmd를 한 번 더 실행해 주세요.' }
+  if (-not $node -and $restart) { Stop-WithMessage 'Node.js를 설치했습니다. 컴퓨터를 다시 시작한 뒤 설치 파일을 한 번 더 두 번 눌러 주세요.' }
 }
 if (-not $node) { Stop-WithMessage '모든 사용자용 Node.js 24 이상이 필요합니다. https://nodejs.org/ko/download 에서 설치한 뒤 다시 실행해 주세요.' }
 
-Write-Host "2/5  $Target 에 복사"
-foreach ($part in $parts) { if (-not (Test-Path -LiteralPath (Join-Path $source $part))) { Stop-WithMessage "$part 폴더가 없습니다. ZIP 파일의 압축을 모두 푼 뒤 다시 실행해 주세요." } }
+foreach ($part in $parts) { if (-not (Test-Path -LiteralPath (Join-Path $source $part))) { Stop-WithMessage "$part 폴더가 없습니다. 설치 파일을 새로 받아 다시 두 번 눌러 주세요." } }
 $installed = Test-Path (Join-Path $Target 'selfhost\server.mjs')
 if ((Test-Path $Target) -and ((Get-Item $Target -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { Stop-WithMessage "$Target 이 다른 폴더로 연결되어 있습니다. 지운 뒤 다시 실행해 주세요." }
 if ((Test-Path $Target) -and -not $installed -and (Get-ChildItem $Target -Force | Select-Object -First 1)) {
   Stop-WithMessage "$Target 폴더에 다른 파일이 있습니다. 폴더를 비우거나 -Target 으로 다른 위치를 정해 주세요."
 }
 $old = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+$busy = '다른 프로그램이 8080번을 쓰고 있습니다. 전에 켜 둔 복지온 창이 있으면 닫고 다시 실행해 주세요.'
+# 다른 프로그램을 인터넷에 열지 않도록 직원 접속보다 먼저 확인한다.
+if (-not ($old -and $old.State -eq 'Running') -and (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue)) { Stop-WithMessage $busy }
+
+Write-Host '2/5  직원 접속'
+# 로그인하다 창을 닫아도 쓰던 복지온이 꺼지지 않게, 서버를 멈추기 전에 한다.
+# 주소는 자료 폴더의 설정 파일에 적는다. 다시 적지 않으면 전에 등록한 주소를 그대로 쓴다.
+$config = Join-Path $Target 'data\bokjion.env'
+$given = $Address
+# npm start로 쓰던 폴더에서 옮겨 오면 그 폴더의 설정을 본다.
+$known = $config; if (-not $installed -and -not (Test-Path $known)) { $known = Join-Path $source 'data\bokjion.env' }
+if (-not $Address -and (Test-Path -LiteralPath $known)) { Select-String -LiteralPath $known -Pattern '^WELFARE_PUBLIC_ORIGIN=(.+)$' | ForEach-Object { $Address = $_.Matches[0].Groups[1].Value } }
+$connect = [bool]$Staff
+if (-not $given -and $Address -like '*.ts.net') {
+  # 로그인은 여섯 달쯤 뒤 풀린다. 설치 파일을 다시 누르면 다시 로그인한다.
+  $tool = "$env:ProgramFiles\Tailscale\tailscale.exe"
+  $connect = -not (Test-Path $tool) -or (Get-TailscaleStatus $tool).BackendState -ne 'Running'
+} elseif (-not $Address -and -not $NoBrowser -and -not $Staff) {
+  Add-Type -AssemblyName System.Windows.Forms
+  $question = "직원도 각자 휴대전화와 컴퓨터로 쓰나요?`n`n[예]  브라우저가 열리면 구글 계정으로 로그인하고 허용을 누릅니다.`n[아니요]  이 컴퓨터에서만 씁니다. 나중에 이 파일을 다시 눌러 바꿀 수 있습니다.`n`n예를 누르면 인터넷에서 열리는 주소가 생깁니다. 비밀번호를 길게 정하세요.`n직원이 언제든 들어올 수 있게 이 컴퓨터가 잠들지 않게 합니다."
+  $front = New-Object Windows.Forms.Form -Property @{ TopMost = $true }
+  $connect = [Windows.Forms.MessageBox]::Show($front, $question, '복지온', 'YesNo', 'Question') -eq 'Yes'
+}
+$late = $false
+if ($connect) {
+  try { $Address = Connect-Staff ([bool]$Address); $late = $true }
+  catch {
+    if ($Address) { Write-Host '     로그인을 마치지 못했습니다. 이 파일을 다시 두 번 누르고 로그인해야 복지온이 열립니다.' -ForegroundColor Yellow }
+    else { Write-Host '     직원 접속은 아직 준비하지 못했습니다. 이 컴퓨터에서는 쓸 수 있습니다. 이 파일을 다시 두 번 누르면 이어서 합니다.' -ForegroundColor Yellow }
+    Write-Host "     (전산 담당자용: $($_.Exception.Message))"
+  }
+}
+
+Write-Host "3/5  $Target 에 복사"
 if ($old) {
   Stop-ScheduledTask -TaskName $task
   for ($i = 0; $i -lt 20 -and (Get-ScheduledTask -TaskName $task).State -eq 'Running'; $i++) { Start-Sleep -Milliseconds 500 }
 }
-if (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue) {
-  Stop-WithMessage '다른 프로그램이 8080번을 쓰고 있습니다. 전에 켜 둔 복지온 창이 있으면 닫고 다시 실행해 주세요.'
-}
+if (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue) { Stop-WithMessage $busy }
 # 프로그램은 읽기만, 자료 폴더는 서버와 관리자만 읽고 쓴다.
 # 다른 사용자가 미리 만든 폴더일 수 있으므로 소유자와 권한을 먼저 되돌린 뒤에 복사한다.
 $data = Join-Path $Target 'data'
@@ -97,7 +187,6 @@ if (-not $same) {
   foreach ($file in 'package.json', 'LICENSE') { Copy-Item -LiteralPath (Join-Path $source $file) $Target -Force }
 }
 
-Write-Host '3/5  기관 자료 확인'
 # npm start로 쓰던 폴더에서 처음 설치하면 그 자료를 복사해 이어 쓴다. 원래 자료는 그대로 둔다.
 $moved = $false
 if (-not $same -and (Test-Path -LiteralPath (Join-Path $source 'data\welfare.sqlite')) -and -not (Test-Path (Join-Path $data 'welfare.sqlite'))) {
@@ -106,11 +195,8 @@ if (-not $same -and (Test-Path -LiteralPath (Join-Path $source 'data\welfare.sql
   Write-Host '     이 폴더에서 쓰던 기관 자료를 복사했습니다.'
 }
 
-Write-Host '4/5  자동 시작 등록'
-# 주소는 자료 폴더의 설정 파일에 적는다. 다시 적지 않으면 전에 등록한 주소를 그대로 쓴다.
-$config = Join-Path $Target 'data\bokjion.env'
+Write-Host '4/5  자동 시작'
 if ($Address) { Set-Content -Path $config -Value "WELFARE_PUBLIC_ORIGIN=$Address" -Encoding Ascii }
-elseif (Test-Path $config) { $Address = (Select-String -Path $config -Pattern '^WELFARE_PUBLIC_ORIGIN=(.+)$').Matches[0].Groups[1].Value }
 $action = New-ScheduledTaskAction -Execute $node -Argument '--env-file-if-exists=data/bokjion.env selfhost/server.mjs' -WorkingDirectory $Target
 $trigger = New-ScheduledTaskTrigger -AtStartup
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
@@ -131,18 +217,27 @@ if (-not $ready) {
 }
 
 $open = $local; if ($Address) { $open = $Address }
+if ($late -and -not $NoBrowser) {
+  Write-Host '     직원이 쓸 주소를 여는 중입니다. 처음에는 몇 분 걸릴 수 있습니다.'
+  $ready = $false
+  for ($i = 0; $i -lt 40 -and -not $ready; $i++) { try { Invoke-WebRequest "$open/auth/login" -UseBasicParsing -TimeoutSec 10 | Out-Null; $ready = $true } catch { Start-Sleep -Seconds 5 } }
+  if (-not $ready) { Write-Host "     주소가 아직 열리지 않습니다. 열린 브라우저 창을 그대로 두고 10분쯤 뒤 새로고침(F5)해 주세요." -ForegroundColor Yellow }
+}
 $shortcut = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) '복지온.url'
 Set-Content -Path $shortcut -Value "[InternetShortcut]`r`nURL=$open/" -Encoding Default
 
 Write-Host ''
 $code = Join-Path $Target 'data\setup-code.txt'
 if (Test-Path $code) {
-  Write-Host "설치했습니다. 열리는 화면에 이 설정 코드를 넣으세요:  $((Get-Content $code -Raw).Trim())" -ForegroundColor Green
-  $open = "$open/auth/setup"
+  $secret = (Get-Content $code -Raw).Trim()
+  Write-Host '설치했습니다. 열리는 화면에 기관 이름과 내 정보를 넣으세요.' -ForegroundColor Green
+  Write-Host "설정 코드(저절로 들어갑니다): $secret"
+  $first = "$open/auth/setup#code=$secret"
 } elseif ($moved) { Write-Host '쓰던 기관 자료로 이어서 쓸 수 있습니다. 전처럼 로그인하세요.' -ForegroundColor Green }
 elseif ($installed) { Write-Host '새 버전으로 바꿨습니다. 기관 자료는 그대로입니다.' -ForegroundColor Green }
 else { Write-Host '설치했습니다.' -ForegroundColor Green }
 Write-Host "주소: $open"
 Write-Host "자료: $Target\data   자동 백업: $Target\data\backups"
-Write-Host '이 컴퓨터가 절전 모드에 들어가면 다른 직원이 쓸 수 없습니다. Windows 설정에서 절전을 꺼 주세요.'
-if (-not $NoBrowser) { Start-Process $open }
+if ($Address) { Write-Host '업무시간에는 이 컴퓨터를 켜 두세요. 꺼지면 직원이 들어올 수 없습니다.' }
+if (-not $NoBrowser) { if ($first) { Start-Process $first } else { Start-Process $open } }
+exit 0

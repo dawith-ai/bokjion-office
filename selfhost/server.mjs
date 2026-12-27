@@ -1,5 +1,5 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
-import { rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
@@ -97,14 +97,19 @@ function setupPage(res, { status = 200, message = '', orgName = '', email = '', 
 <p>복지온을 처음 설치한 분이 한 번만 하는 설정입니다. 아래 칸을 채우면 기관 업무공간이 바로 열립니다. 직원 초대는 그 안에서 이어서 합니다.</p>
 ${alertHtml(message)}
 <form method="post" action="/auth/setup">
-<label for="code">설정 코드</label><input id="code" name="code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" value="${escapeHtml(code)}" aria-describedby="code-help" required>
-<p class="muted" id="code-help">설치할 때 화면에 나온 8자리입니다. 설치한 컴퓨터의 복지온 폴더에서 <strong>data/setup-code.txt</strong>를 열어도 볼 수 있습니다. 서버를 다시 켜면 새 코드로 바뀝니다.</p>
+<div id="code-box"><label for="code">설정 코드</label><input id="code" name="code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" value="${escapeHtml(code)}" aria-describedby="code-help" required>
+<p class="muted" id="code-help">설치할 때 화면에 나온 8자리입니다. 설치한 컴퓨터의 복지온 폴더에서 <strong>data/setup-code.txt</strong>를 열어도 볼 수 있습니다.</p></div>
 <label for="org">기관 이름</label><input id="org" name="org" maxlength="80" autocomplete="organization" value="${escapeHtml(orgName)}" placeholder="예: 행복지역아동센터" required>
 <label for="email">이메일 (로그인할 때 사용)</label><input id="email" name="email" type="email" maxlength="254" autocomplete="username" value="${escapeHtml(email)}" required>
 <label for="name">이름</label><input id="name" name="name" maxlength="80" autocomplete="name" value="${escapeHtml(name)}" required>
 ${newPasswordFields}
 <div class="actions"><button class="primary">계정 만들고 시작하기</button></div>
-</form>`);
+</form>
+<script>
+// 설치 파일이 주소의 # 뒤에 코드를 붙여 연다. # 뒤는 서버나 기록으로 가지 않는다.
+const given = /^#code=([A-Za-z0-9-]{8,9})$/.exec(location.hash);
+if (given) { document.getElementById('code').value = given[1]; document.getElementById('code-box').hidden = true; history.replaceState(null, '', location.pathname); document.getElementById('org').focus(); }
+</script>`);
 }
 
 function signupPage(res, token, email, { status = 200, message = '', name = '' } = {}) {
@@ -258,6 +263,10 @@ function hashingSlots(limit) {
 
 const setupAlphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newSetupCode = () => Array.from({ length: 8 }, () => setupAlphabet[randomInt(setupAlphabet.length)]).join('');
+// 다시 켜도 첫 관리자를 만들 때까지 같은 코드를 쓴다. 설치 파일이 연 화면이 그대로 통하게 한다.
+const keptSetupCode = file => {
+  try { return /^[A-HJKMNP-Z2-9]{8}$/.exec(readFileSync(file, 'utf8').replace(/[\s-]/g, ''))?.[0]; } catch { return null; }
+};
 const digest = value => createHash('sha256').update(value).digest();
 const sameSetupCode = (code, input) =>
   timingSafeEqual(digest(code), digest(String(input ?? '').replace(/[\s-]/g, '').toUpperCase()));
@@ -292,10 +301,9 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
   const limitPassword = attemptLimiter(5, fiveMinutes);
   const limitInviteLink = attemptLimiter(30, 60_000, '요청이 많습니다. 잠시 후 다시 시도해 주세요.');
   const withHashing = hashingSlots(2);
-  // Memory only, and gone for good as soon as any account exists.
-  let setupCode = accountCount(sqlite) ? null : newSetupCode();
-  // 자동 시작으로 켜면 실행 창이 없으므로 코드를 자료 폴더에도 적어 둔다.
+  // 자동 시작으로 켜면 실행 창이 없으므로 코드를 자료 폴더에도 적어 둔다. Gone for good as soon as any account exists.
   const codeFile = keepsFile ? join(dirname(resolve(path)), 'setup-code.txt') : '';
+  let setupCode = accountCount(sqlite) ? null : (codeFile && keptSetupCode(codeFile)) || newSetupCode();
   const closeSetup = () => { setupCode = null; if (codeFile) rmSync(codeFile, { force: true }); };
   const setupOpen = () => {
     if (setupCode && accountCount(sqlite)) closeSetup();
@@ -346,8 +354,8 @@ export async function startServer({ port = 8080, path = databasePath(), publicOr
     if (!orgName?.trim() || orgName.trim().length > 80) return retry(400, '기관 이름을 1~80자로 입력해 주세요.');
     if (password !== form.get('password2')) return retry(400, '비밀번호가 서로 다릅니다.');
     try {
-      limitSetup('setup');
-      if (!sameSetupCode(setupCode, form.get('code'))) return retry(401, '설정 코드를 확인해 주세요.');
+      // 틀린 코드만 센다. 밖에서 아무 코드나 보내도 진짜 관리자는 기관을 만들 수 있다.
+      if (!sameSetupCode(setupCode, form.get('code'))) { limitSetup('setup'); return retry(401, '설정 코드를 확인해 주세요.'); }
       const account = await withHashing(() => createFirstAccount(sqlite, email, name, password));
       if (!account) return closed();
       closeSetup();

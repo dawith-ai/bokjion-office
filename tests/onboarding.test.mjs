@@ -47,7 +47,9 @@ test('first-run setup: code, escaping, attempt limit and closing', async () => {
     assert.match(await (await app('/auth/login')).text(), /첫 관리자 계정 만들기/);
     const blank = await app('/auth/setup');
     assert.equal(blank.status, 200);
-    assert.doesNotMatch(await blank.text(), new RegExp(setupCode));
+    const blankText = await blank.text();
+    assert.doesNotMatch(blankText, new RegExp(setupCode));
+    assert.match(blankText, /#code=/);
     assert.equal((await post('/auth/setup', setupForm(setupCode), null, 'https://other.invalid')).status, 403);
 
     const mismatch = await post('/auth/setup', setupForm(setupCode, { password2: 'x', name: '"><script>x</script>' }));
@@ -55,7 +57,7 @@ test('first-run setup: code, escaping, attempt limit and closing', async () => {
     const html = await mismatch.text();
     assert.match(html, /비밀번호가 서로 다릅니다\./);
     assert.match(html, /&quot;&gt;&lt;script&gt;/);
-    assert.doesNotMatch(html, /<script/);
+    assert.doesNotMatch(html, /<script>x/);
 
     assert.equal((await post('/auth/setup', setupForm(setupCode, { org: ' ' }))).status, 400);
     assert.equal((await post('/auth/setup', setupForm('WRONG222'))).status, 401);
@@ -77,7 +79,8 @@ test('first-run setup: code, escaping, attempt limit and closing', async () => {
 
   await office(async ({ post, setupCode }) => {
     for (let i = 0; i < 5; i++) assert.equal((await post('/auth/setup', setupForm('WRONG222'))).status, 401);
-    assert.equal((await post('/auth/setup', setupForm(setupCode))).status, 429);
+    assert.equal((await post('/auth/setup', setupForm('WRONG222'))).status, 429);
+    assert.equal((await post('/auth/setup', setupForm(setupCode))).status, 303, '틀린 시도가 많아도 맞는 코드는 통한다');
   });
 });
 
