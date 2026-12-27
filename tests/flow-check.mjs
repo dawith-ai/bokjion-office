@@ -38,11 +38,10 @@ try {
 
   await boss.menu('members'); const invite = boss.locator('form[data-action=invite]');
   await boss.evaluate(() => { for (let d = document.querySelector('form[data-action=invite]').closest('details'); d; d = d.parentElement.closest('details')) d.open = true; });
-  await invite.locator('[name=email]').fill('staff@example.org'); await invite.locator('button.primary').click(); await boss.settle();
-  await boss.locator('[data-invite-link="staff@example.org"]').click();
+  await invite.locator('[name=email]').fill('staff@example.org'); await invite.locator('button.primary').click();
   // 클립보드에 바로 복사되면 주소 칸이 나오지 않는다.
   await boss.waitForFunction(() => document.querySelector('[data-invite-url]') || /링크/.test(document.querySelector('#notice').textContent));
-  const shown = boss.locator('[data-invite-url]'), link = String(await shown.count() ? await shown.inputValue() : await boss.evaluate(() => navigator.clipboard.readText()));
+  const shown = boss.locator('[data-invite-url]'), link = String(await shown.count() ? await shown.inputValue() : await boss.evaluate(() => navigator.clipboard.readText())).match(/https?:\S+/)[0];
   must(link.startsWith(url), '직원 가입 링크', link.replace(/[^/]+$/, '…')); await boss.shot('members');
 
   const staff = await person('staff'); await staff.goto(link); await register(staff, '박직원'); must(true, '직원이 링크로 가입함');

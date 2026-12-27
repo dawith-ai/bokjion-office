@@ -85,18 +85,18 @@ const aSteps = 'A1 A2 A3 A4 A5';
 const withFinance = [member('me', 'admin'), member('money', 'finance')];
 
 test('guide steps per role and state', () => {
-  assert.equal(screen({ members: withFinance }).ids(), aSteps);
-  assert.equal(screen({ members: withFinance, host: 'localhost' }).ids(), aSteps + ' A6');
-  assert.equal(screen({ members: withFinance, host: '127.0.0.1' }).ids(), aSteps + ' A6');
+  assert.equal(screen({ members: withFinance }).ids(), aSteps + ' A7');
+  assert.equal(screen({ members: withFinance, host: 'localhost' }).ids(), 'A1 A6 A2 A3 A4 A5 A7');
+  assert.equal(screen({ members: withFinance, host: '127.0.0.1' }).ids(), 'A1 A6 A2 A3 A4 A5 A7');
   // 관리자가 회계를 겸하면 뒤에 F 단계가 붙는다.
   assert.equal(screen().ids(), aSteps + ' F1 F2 F3');
   assert.equal(screen({ settings: settings({ budget: false, accounting: false }) }).ids(), aSteps);
-  assert.equal(screen({ role: 'manager' }).ids(), 'S1 S2 M1 S3 S4');
-  assert.equal(screen({ role: 'staff' }).ids(), 'S1 S2 S3 S4');
-  assert.equal(screen({ role: 'staff', settings: settings({ hr: false }) }).ids(), 'S1 S3 S4');
-  assert.equal(screen({ role: 'finance' }).ids(), 'S1 M1 F1 F2 F3');
-  assert.equal(screen({ role: 'finance', settings: settings({ budget: false, accounting: false }) }).ids(), 'S1 S2 M1 S3 S4');
-  assert.equal(screen({ role: 'finance', settings: settings({ accounting: false }) }).ids(), 'S1 M1 F1 F2');
+  assert.equal(screen({ role: 'manager' }).ids(), 'S1 S5 S2 M1 S3 S4');
+  assert.equal(screen({ role: 'staff' }).ids(), 'S1 S5 S2 S3 S4');
+  assert.equal(screen({ role: 'staff', settings: settings({ hr: false }) }).ids(), 'S1 S5 S3 S4');
+  assert.equal(screen({ role: 'finance' }).ids(), 'S1 S5 M1 F1 F2 F3');
+  assert.equal(screen({ role: 'finance', settings: settings({ budget: false, accounting: false }) }).ids(), 'S1 S5 S2 M1 S3 S4');
+  assert.equal(screen({ role: 'finance', settings: settings({ accounting: false }) }).ids(), 'S1 S5 M1 F1 F2');
 
   assert.equal(screen().done('A2'), false);
   assert.equal(screen({ marks: ['solo'] }).done('A2'), true);
@@ -118,7 +118,6 @@ test('guide panel: one open step, one primary button, escaping and folding', () 
   const html = view.context.startGuide();
   assert.equal(html.match(/<details open>/g).length, 1);
   assert.equal(html.match(/class="primary"/g)?.length ?? 0, 0); // A1의 주 버튼은 설정 묶음이 그린다.
-  assert.match(html, /8단계 중 0단계를 마쳤습니다\./);
   assert.ok(html.includes('&lt;b&gt;센터&lt;/b&gt; 시작하기') && !html.includes('<b>센터'));
   assert.equal(view.context.startGuideFooter(), '');
 
@@ -126,7 +125,16 @@ test('guide panel: one open step, one primary button, escaping and folding', () 
   assert.equal(next.match(/class="primary"/g).length, 1);
   assert.match(next, /<details open><summary>직원 초대/);
 
-  const form = screen({ role: 'finance', marks: ['profile_ok'], docs: [{ author_id: 'x', status: 'approved', approvers: ['me'], step: 1, history: [{ actor_id: 'me', action: '결재 승인' }] }] }).context.startGuide();
+  assert.match(html, /4단계 중 0단계/);
+  assert.match(html, /나중에 해도 되는 일 4가지/);
+  const late = screen({ marks: ['preset_skipped', 'solo'], docs: approved, settings: settings({}, { approval: { headUserId: 'me', defaultChain: [] } }) }).context.startGuide();
+  assert.match(late, /바로 쓰셔도 됩니다/);
+  assert.match(late, /<details class="work-details" open>.*<details open><summary>백업 파일/s);
+  assert.match(view.context.guideShortcut('Mozilla/5.0 (iPhone) KAKAOTALK 11'), /다른 브라우저/);
+  for (const [agent, touch] of [['Mozilla/5.0 (Linux; Android 15)', 5], ['Mozilla/5.0 (Macintosh)', 5]]) assert.match(view.context.guideShortcut(agent, touch), /홈 화면에 추가/);
+  assert.match(view.context.guideShortcut('Mozilla/5.0 (Macintosh)', 0), /⌘/);
+
+  const form = screen({ role: 'finance', marks: ['profile_ok', 'shortcut_ok'], docs: [{ author_id: 'x', status: 'approved', approvers: ['me'], step: 1, history: [{ actor_id: 'me', action: '결재 승인' }] }] }).context.startGuide();
   assert.match(form, /<details open><summary>올해 사업과 예산 넣기/);
   assert.equal(form.match(/class="primary"/g).length, 1);
 
@@ -142,7 +150,7 @@ test('guide panel: one open step, one primary button, escaping and folding', () 
 });
 
 test('guide shows the closing sentence exactly once', () => {
-  const view = screen({ role: 'staff', marks: ['profile_ok'], docs: approved, modules: { attendance: [{ user_id: 'me' }] } });
+  const view = screen({ role: 'staff', marks: ['profile_ok', 'shortcut_ok'], docs: approved, modules: { attendance: [{ user_id: 'me' }] } });
   assert.match(view.context.startGuide(), /준비가 끝났습니다\. 이 안내는 이제 보이지 않습니다\./);
   assert.equal(view.context.startGuide(), '');
   assert.equal(view.context.startGuideFooter(), '');

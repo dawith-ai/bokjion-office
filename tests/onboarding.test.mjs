@@ -306,7 +306,7 @@ test('invite-link.js: support check, escaping, copy and manual fallback', async 
   assert.equal(context.inviteLinkClick({ dataset: {} }), false);
   assert.equal(context.inviteLinkClick(button), true);
   await flush();
-  assert.deepEqual(copied, ['https://x.test/l']);
+  assert.match(copied[0], /가입 링크입니다[^]*\nhttps:\/\/x\.test\/l\n/);
   assert.match(said.at(-1), /^가입 링크를 복사했습니다/);
   allowCopy = false;
   context.inviteLinkClick(button);

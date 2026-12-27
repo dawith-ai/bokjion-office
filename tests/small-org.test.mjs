@@ -223,20 +223,30 @@ test('approverFields fills the default chain and explains a missing approver', (
 
 test('leave buttons follow the working hours of the organization', () => {
   const s = screen(), times = part => JSON.parse(s.run(`JSON.stringify(leaveTimes('${part}'))`));
-  assert.deepEqual(times('am'), { start: '09:00', end: '13:30', breakMinutes: 0 });
-  assert.deepEqual(times('pm'), { start: '13:30', end: '18:00', breakMinutes: 0 });
+  assert.deepEqual(times('am'), { start: '09:00', end: '13:00', breakMinutes: 0 });
+  assert.deepEqual(times('pm'), { start: '14:00', end: '18:00', breakMinutes: 0 });
   assert.deepEqual(times('full'), { start: '09:00', end: '18:00', breakMinutes: 60 });
   const early = screen({ settings: { workHours: { start: '08:30', end: '17:30', breakMinutes: 30 } } });
-  assert.equal(early.run(`leaveTimes('am').end`), '13:00');
+  assert.equal(early.run(`leaveTimes('am').end`), '12:45');
   assert.match(early.section('hr'), /name="start" type="time" value="17:30"[^]*name="end" type="time" value="19:30"/);
   assert.doesNotMatch(early.section('hr'), /data-leave-part/);
   early.run(`hrType='leave'`);
+  // 교대 근무자는 기관 시간으로 채운 종일 휴가를 모르고 올리지 않게 시간 칸을 늘 보인다.
+  const shift = screen({ settings: { shiftWorkers: ['head'] } });
+  shift.run(`hrType='leave'`);
+  assert.doesNotMatch(shift.section('hr'), /data-leave-part|<label hidden>/);
+  assert.match(shift.section('hr'), /그날 근무표의 시작과 종료 시각/);
+  assert.match(early.section('hr'), /<label hidden>시작 시각/);
   assert.match(early.section('hr'), /data-leave-part="am"[^]*value="08:30"[^]*value="17:30"[^]*value="30"/);
-  const form = { elements: { start: {}, end: {}, breakMinutes: { value: 45, dataset: { edited: '1' } } } };
+  const form = { dataset: { leaveCustom: '1' }, elements: { start: {}, end: {}, breakMinutes: { value: 45, dataset: { edited: '1' } } } };
   const button = { form, dataset: { leavePart: 'pm' }, closest: () => button };
   for (const [type, fn] of early.listeners) if (type === 'click') fn({ target: button });
-  assert.deepEqual([form.elements.start.value, form.elements.end.value, form.elements.breakMinutes.value], ['13:00', '17:30', 0]);
+  assert.deepEqual([form.elements.start.value, form.elements.end.value, form.elements.breakMinutes.value], ['13:15', '17:30', 0]);
   assert.equal(form.elements.breakMinutes.dataset.edited, undefined);
+  early.context.leaveForm = form;
+  assert.equal(early.run('leavePart(leaveForm)'), 'pm');
+  form.elements.end.value = '16:00';
+  assert.equal(early.run('leavePart(leaveForm)'), 'custom', '정해진 시간이 아니면 시간 칸을 보인다');
 });
 
 test('only yesterday’s open record asks for a clock-out; older ones become a correction to file', () => {

@@ -35,7 +35,7 @@ const blank=structuredClone(fixture);
 blank.role='admin';blank.members=blank.members.slice(0,1);blank.documents=[];
 blank.modules.projects=[];blank.modules.budgets=[];blank.modules.metrics=[];
 context.blank=blank;vm.runInContext("data=blank;tab='home';render()",context);
-assert.match(elements.section.innerHTML,/시험기관 시작하기[\s\S]*직원을 초대하면 결재를 나눠 맡길 수 있습니다/);
+assert.match(elements.section.innerHTML,/시험기관 시작하기[\s\S]*이메일을 넣으면 가입 링크가 복사됩니다/);
 assert.match(elements.section.innerHTML,/data-action="project_create"/);
 assert.doesNotMatch(elements.section.innerHTML,/data-action="budget_create"/);
 vm.runInContext("tab='write';render()",context);
