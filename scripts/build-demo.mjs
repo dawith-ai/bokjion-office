@@ -5,6 +5,7 @@ await rm(out, { recursive: true, force: true });
 await mkdir(new URL('lib/', out), { recursive: true });
 for (const dir of ['office', 'demo', 'brand']) await cp(new URL(`public/${dir}/`, root), new URL(`${dir}/`, out), { recursive: true });
 for (const f of await readdir(new URL('lib/', root))) if (f.endsWith('.mjs')) await cp(new URL('lib/' + f, root), new URL('lib/' + f, out));
+await cp(new URL('install-windows.cmd', root), new URL('install-windows.cmd', out));
 await mkdir(new URL('drizzle/', out));
 const files = (await readdir(new URL('drizzle/', root))).filter(f => /^\d{4}_.+\.sql$/.test(f)).sort();
 for (const f of files) await cp(new URL('drizzle/' + f, root), new URL('drizzle/' + f, out));
