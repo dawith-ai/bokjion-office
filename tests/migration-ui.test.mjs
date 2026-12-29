@@ -155,3 +155,10 @@ test('after a lost response, re-reading the projects numbers the rest without a 
  assert.deepEqual(again.errors.map(e=>[e.row,/이미 등록된/.test(e.message)]),[[4,true],[5,true]]);
  assert.deepEqual(again.records.map(r=>r.data.code),['S005','S006']);
 });
+test('finance staff can press the import buttons they are shown, other staff cannot',async()=>{
+ for(const [role,ran] of [['admin',true],['finance',true],['lead',false],['member',false]]){
+  const x=context({data:{role},org:'o',busy:false}),f={querySelectorAll:()=>[],isConnected:true};let hit=false;
+  await x.migBusy(f,'message',async()=>{hit=true});
+  assert.equal(hit,ran,role);
+ }
+});
