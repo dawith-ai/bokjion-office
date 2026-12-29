@@ -17,7 +17,7 @@
 <a href="CONTRIBUTING.md">기여하기</a>
 </p>
 
-<img src="docs/assets/readme/hero.webp" alt="복지온 데스크톱의 사업 계획서 결재 화면과 휴대전화의 업무 협조전 승인 화면" width="100%">
+<img src="docs/assets/readme/hero.webp" alt="복지온 데스크톱의 사업 계획서 결재 화면과 휴대전화의 휴가 신청서 승인 화면" width="100%">
 
 > [!IMPORTANT]
 > 지금은 시험판입니다. 먼저 가상 자료로 써 보세요. 실제 개인정보, 급여, 회계 원장을 넣기 전에 기관의 회계·노무 기준과 정보보호 요건, 백업 복구를 확인해야 합니다.
@@ -29,17 +29,36 @@
 <table>
 <tr>
 <td width="36%" valign="top">
-<h3>결재할 문서와 승인 버튼을 한 화면에</h3>
-<p>왼쪽에는 인쇄될 모양 그대로의 문서, 오른쪽에는 결재 의견과 결재선이 나옵니다.</p>
-<p>승인하면 결재란에 이름 도장과 날짜가 찍힙니다.</p>
+<h3>설치한 날 바로 직원 초대</h3>
+<p>기관 이름과 관리자만 넣으면 업무공간이 열립니다.</p>
+<p>설치할 때 직원 접속을 켜 두면, 이메일을 적고 버튼을 눌러 카카오톡에 붙여넣을 초대 글을 복사합니다.</p>
+<p><a href="https://bokjion-demo.vercel.app/demo/start.html">시작하는 방법 →</a></p>
+</td>
+<td width="64%"><img src="docs/assets/readme/start.gif" alt="기관 이름과 관리자 정보를 넣고 업무공간을 연 뒤 직원 초대 링크를 복사하는 화면" width="100%"></td>
+</tr>
+<tr>
+<td width="36%" valign="top">
+<h3>읽고, 의견 적고, 승인</h3>
+<p>인쇄될 모양 그대로의 문서를 보면서 결재합니다.</p>
+<p>승인하면 결재란에 도장과 날짜가 찍힙니다.</p>
+<p><a href="https://bokjion-demo.vercel.app/">체험판에서 결재해 보기 →</a></p>
 </td>
 <td width="64%"><img src="docs/assets/readme/approve.gif" alt="문서를 읽고 의견을 적어 승인하면 결재란에 도장이 찍히는 화면" width="100%"></td>
 </tr>
 <tr>
 <td width="36%" valign="top">
+<h3>휴대전화에서도 바로 결재</h3>
+<p>문서를 읽는 동안 승인과 반려가 화면 아래에 있습니다.</p>
+<p>앱을 설치하지 않습니다.</p>
+</td>
+<td width="64%" align="center"><img src="docs/assets/readme/mobile.gif" alt="휴대전화에서 휴가 신청서를 읽고 승인하는 화면" width="46%"></td>
+</tr>
+<tr>
+<td width="36%" valign="top">
 <h3>문서 종류마다 다른 서식</h3>
-<p>공문, 협조전, 회의록, 휴가 신청서, 지출 품의서. 모두 구성이 다릅니다.</p>
+<p>공문, 협조전, 회의록, 휴가 신청서, 지출 품의서는 모두 구성이 다릅니다.</p>
 <p>기관 로고가 들어가고, 공문은 결재가 끝나면 직인이 찍힙니다.</p>
+<p><a href="#서식-한눈에-보기">서식 한눈에 보기 →</a></p>
 </td>
 <td width="64%"><img src="docs/assets/readme/sheets.gif" alt="공문, 사업 계획서, 업무 협조전, 회의록, 지출 품의서, 휴가 신청서, 업무일지가 차례로 바뀌는 화면" width="100%"></td>
 </tr>
@@ -49,19 +68,19 @@
 <p>공문을 고르면 수신과 경유, 회의록을 고르면 일시와 참석자를 묻습니다.</p>
 <p>쓰는 동안 자동으로 저장하고, 올리기 전에 완성된 모양을 봅니다.</p>
 </td>
-<td width="64%"><img src="docs/assets/readme/write.gif" alt="공문을 고르고 내용을 입력한 뒤 미리보기를 여는 화면" width="100%"></td>
+<td width="64%"><img src="docs/assets/readme/write.gif" alt="회의록을 고르고 내용을 입력한 뒤 미리보기를 여는 화면" width="100%"></td>
 </tr>
 <tr>
 <td width="36%" valign="top">
-<h3>휴대전화에서도 바로 결재</h3>
-<p>문서를 읽는 동안 승인과 반려가 화면 아래에 있습니다.</p>
-<p>앱을 설치하지 않습니다.</p>
+<h3>시간 계산 없이 휴가 신청</h3>
+<p>종일이나 반차를 고르고 날짜를 넣으면 쓰는 시간이 계산됩니다. 며칠을 쉬어도 신청서는 한 장입니다.</p>
+<p>결재가 끝나면 남은 연차가 줄어듭니다.</p>
 </td>
-<td width="64%" align="center"><img src="docs/assets/readme/mobile.gif" alt="휴대전화에서 문서를 읽고 승인하는 화면" width="46%"></td>
+<td width="64%"><img src="docs/assets/readme/leave.gif" alt="오후 반차를 고르고 날짜와 사유를 넣어 휴가 신청서를 올리는 화면" width="100%"></td>
 </tr>
 <tr>
 <td width="36%" valign="top">
-<h3>품의에서 결의, 지급까지</h3>
+<h3>품의에서 결의까지 이어서</h3>
 <p>품의를 올리면 예산이 예약됩니다. 승인된 품의는 홈에서 바로 결의서로 이어집니다.</p>
 <p>금액과 과목을 다시 적지 않습니다.</p>
 </td>
@@ -69,9 +88,34 @@
 </tr>
 <tr>
 <td width="36%" valign="top">
+<h3>장부와 결산서는 저절로</h3>
+<p>지급과 수납을 확인하면 현금출납부가 만들어집니다. 통장을 넣어 두면 통장마다 잔액도 나옵니다.</p>
+<p>기관 과목을 법정 과목에 한 번 짝지어 두면 시설용 세입·세출결산서도 나옵니다.</p>
+</td>
+<td width="64%"><img src="docs/assets/readme/ledger.gif" alt="현금출납부와 통장별 출납, 결산서를 차례로 보는 화면" width="100%"></td>
+</tr>
+<tr>
+<td width="36%" valign="top">
+<h3>받은 공문, 놓치지 않게</h3>
+<p>담당자와 기한을 정하면 담당자의 홈에 할 일로 나옵니다.</p>
+<p>답장 공문을 쓰면 받은 공문의 보낸 곳과 제목이 미리 들어갑니다.</p>
+</td>
+<td width="64%"><img src="docs/assets/readme/letters.gif" alt="받은 공문을 접수하고 담당자를 정하면 접수 대장에 올라가는 화면" width="100%"></td>
+</tr>
+<tr>
+<td width="36%" valign="top">
+<h3>급여명세서는 각자 화면에서</h3>
+<p>관리자나 회계 담당이 급여를 확정하면 직원이 자기 명세서만 봅니다.</p>
+<p>4대보험과 승인된 초과근무를 계산해 초안을 만듭니다. 소득세는 직접 넣습니다.</p>
+</td>
+<td width="64%"><img src="docs/assets/readme/pay.gif" alt="이번 달 급여 초안을 만들고 임금명세서를 여는 화면" width="100%"></td>
+</tr>
+<tr>
+<td width="36%" valign="top">
 <h3>쓰던 엑셀을 그대로</h3>
 <p>직원, 사업, 예산, 실적, 연차를 엑셀 파일이나 복사한 셀로 옮깁니다.</p>
 <p>고칠 행만 엑셀로 돌려받을 수 있습니다.</p>
+<p><a href="docs/pilot.md">2주 시범 사용 순서 →</a></p>
 </td>
 <td width="64%"><img src="docs/assets/readme/import.gif" alt="엑셀에서 복사한 예산을 붙여넣고 확인한 뒤 등록하는 화면" width="100%"></td>
 </tr>
@@ -80,8 +124,17 @@
 <h3>우리 기관에 맞게</h3>
 <p>로고, 대표색, 직인, 직위, 문서번호, 결재선을 화면에서 바꿉니다.</p>
 <p>안 쓰는 메뉴는 끄면 됩니다.</p>
+<p><a href="docs/settings-file.md">설정을 파일로 옮기기 →</a></p>
 </td>
 <td width="64%"><img src="docs/assets/readme/customize.gif" alt="대표색을 바꾸고 안 쓰는 메뉴를 끄는 화면" width="100%"></td>
+</tr>
+<tr>
+<td width="36%" valign="top">
+<h3>업무 용어를 몰라도</h3>
+<p>“영수증”처럼 떠오르는 말로 찾으면 순서와 바로 가는 버튼이 나옵니다.</p>
+<p>품의, 결의, 재원 같은 말의 뜻도 함께 찾습니다.</p>
+</td>
+<td width="64%"><img src="docs/assets/readme/help.gif" alt="도움말에서 영수증을 찾아 순서를 읽고 해당 화면으로 가는 모습" width="100%"></td>
 </tr>
 </table>
 
@@ -109,8 +162,6 @@ Claude나 ChatGPT를 쓰는 기관은 **기관 설정 → 쓰는 메뉴**에서 
 <summary><strong>처음 쓰는 사람을 위한 시작 안내</strong></summary>
 <br>
 
-<img src="docs/assets/readme/guide.webp" alt="직원에게 남은 할 일을 순서대로 보여 주는 시작 안내" width="720">
-
 관리자, 회계 담당, 일반 직원에게 각자 할 일을 순서대로 보여 줍니다. 끝낸 단계는 자동으로 표시됩니다.
 
 </details>
@@ -129,8 +180,6 @@ Claude나 ChatGPT를 쓰는 기관은 **기관 설정 → 쓰는 메뉴**에서 
 <summary><strong>근태, 휴가, 초과근무</strong></summary>
 <br>
 
-<img src="docs/assets/readme/hr.webp" alt="출퇴근 기록과 근태 신청 화면" width="720">
-
 출퇴근을 기록하고 휴가와 초과근무를 신청합니다. 며칠을 쉬어도 휴가 신청서는 한 장입니다. 병가나 경조휴가는 연차에서 빠지지 않습니다. 예시로 다섯 가지가 들어 있고, 종류와 한도는 기관 규정에 맞게 고칩니다. 승인된 휴가도 취소를 신청할 수 있습니다. 전날 퇴근을 잊었어도 오늘 출근한 뒤 정정을 신청하면 됩니다. 초과근무는 결과보고까지 승인된 시간만 합계에 들어갑니다. 미리 올리지 못한 초과근무는 일한 날부터 31일 안에 신청하고, 문서에 나중에 올렸다고 적힙니다.
 
 </details>
@@ -138,8 +187,6 @@ Claude나 ChatGPT를 쓰는 기관은 **기관 설정 → 쓰는 메뉴**에서 
 <details>
 <summary><strong>현금출납부, 통장별 출납, 법정 결산서</strong></summary>
 <br>
-
-<img src="docs/assets/readme/ledger.webp" alt="이월금에서 시작해 수입과 지출, 잔액을 적은 현금출납부" width="720">
 
 지급과 수납을 확인하면 장부가 만들어집니다. 달과 재원을 골라 인쇄하거나 엑셀로 받습니다. 통장을 넣어 두면 통장마다 잔액을 보고, 장부와 맞는지 견줍니다.
 
@@ -150,8 +197,6 @@ Claude나 ChatGPT를 쓰는 기관은 **기관 설정 → 쓰는 메뉴**에서 
 <details>
 <summary><strong>공문 대장</strong></summary>
 <br>
-
-<img src="docs/assets/readme/letters.webp" alt="받은 날, 접수번호, 보낸 곳, 제목, 담당자를 적은 공문 접수 대장" width="720">
 
 받은 공문에 담당자와 기한을 정하면 담당자의 홈에 할 일로 나옵니다. 보낸 공문은 보낸 날과 방법을 적어 둡니다. 공문을 대신 보내지는 않습니다.
 
@@ -265,12 +310,24 @@ npm test
 
 은행·송금, 희망이음, 세무·4대보험 신고, 다른 급여 시스템 연동은 지원하지 않습니다. 회계 장부는 복지온에서 지급·수납을 확인한 기록으로만 만듭니다. 분개 정정은 없습니다. 법정 결산서는 제출하기 전에 관할 지자체 서식과 견주어 보세요. 클라우드 전체 DB 복원, 기관별 세부 접근 정책, 실제 다계정·모바일 환경 검증과 백업 복원 훈련이 남아 있습니다.
 
+## 고마운 프로젝트
+
+복지온은 먼저 길을 낸 분들 덕분에 만들 수 있었습니다. 아래 프로젝트의 코드를 가져다 쓰지는 않았고, 각 프로젝트가 복지온을 보증하는 것도 아닙니다.
+
+- [모두의 결재](https://github.com/cyk0009-pixel/modoo-approval): 사회복지사가 만든 오픈소스 전자결재입니다. 문서 종류마다 다른 서식과 전결권 방식을 배웠습니다. 전자결재가 가장 필요하다면 함께 살펴보세요.
+- [웍스AI 그룹웨어](https://groupware.wrks.ai/): 초대 링크와 처리할 일을 모아 보는 방식을 참고했습니다.
+- [ERPNext](https://github.com/frappe/erpnext) · [Frappe HR](https://github.com/frappe/hrms): 예산·회계와 인사 업무를 나누는 방식을 참고했습니다.
+- [rhwp](https://github.com/edwardkim/rhwp): 복지온이 만든 한글 파일(HWPX)이 제대로 열리는지 확인할 때 썼습니다.
+- [Orca](https://github.com/stablyai/orca): 움직이는 그림으로 기능을 설명하는 README 구성을 참고했습니다.
+
+필요한 점을 들려준 사회복지 현장 분들께도 고맙습니다.
+
 ## 기여 및 라이선스
 
 현장 사례를 공유할 때 기관·직원·이용자 정보와 원본 파일을 가상 자료로 바꿔 주세요. 권한이나 업무 상태를 바꾸는 수정에는 역할별 검증 방법을 함께 적어 주세요. [기여 안내](CONTRIBUTING.md)
 
 프로젝트의 독자 작성 코드는 MIT 라이선스로 배포합니다. Dawith 및 복지온의 이름과 로고에 대한 상표권은 MIT 라이선스의 허용 범위에 포함되지 않습니다. [MIT 라이선스](LICENSE)
 
-동봉된 글꼴·아이콘의 라이선스는 [제3자 라이선스 고지](THIRD_PARTY_NOTICES.md)를 참고하세요.
+동봉된 글꼴과 라이브러리의 라이선스는 [제3자 라이선스 고지](THIRD_PARTY_NOTICES.md)를 참고하세요.
 
 버전별 변경 내용은 [변경 기록](CHANGELOG.md)에 있습니다.

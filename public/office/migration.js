@@ -213,7 +213,7 @@ async function migLoad(file,text){
 }
 // 요청이 끝날 때까지 폼을 잠근다. 그사이 화면이나 기관이 바뀌면 결과를 버린다.
 async function migBusy(f,slot,work){
- if(busy||data.role!=='admin')return;
+ if(busy||!['admin','finance'].includes(data.role))return; // 회계 담당은 예산만 가져온다. 화면과 서버가 자료 유형을 가린다.
  const activeOrg=org,controls=[...f.querySelectorAll('button,input,select,textarea')];busy=true;controls.forEach(x=>x.disabled=true);
  try{await work(()=>activeOrg===org&&f.isConnected)}
  catch(e){if(f.isConnected)migPart(f,slot).innerHTML='<p class="notice" role="alert">'+esc(e.message)+'</p>';else say(e.message)}
