@@ -1,0 +1,23 @@
+# 시험용 브랜치에서만 돈다. main에 병합하지 않는다.
+name: windows-lab
+on:
+  push:
+    branches: [dawith-ai/windows-lab]
+permissions:
+  contents: read
+jobs:
+  lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+        part: [people, abuse, korean]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - shell: pwsh
+        run: ./.github/lab/lab.ps1 -Part ${{ matrix.part }}
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: "${{ matrix.os }}-${{ matrix.part }}", path: "${{ runner.temp }}/lab", retention-days: 7 }
