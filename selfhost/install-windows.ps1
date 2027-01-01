@@ -15,6 +15,7 @@ $task = 'bokjion'
 $service = '*S-1-5-19'        # LOCAL SERVICE. 계정 이름은 Windows 언어마다 달라 번호로 쓴다.
 
 function Stop-WithMessage($text) { Write-Host ''; Write-Host $text -ForegroundColor Red; exit 1 }
+trap { Stop-WithMessage "설치를 마치지 못했습니다. 이 파일을 다시 두 번 눌러 주세요.`n(전산 담당자용: $($_.Exception.Message))" }
 function Invoke-Checked($file, [string[]]$arguments, [int]$highest = 0) {
   & $file @arguments | Out-Null
   if ($LASTEXITCODE -gt $highest) { throw "$file 실행에 실패했습니다. (코드 $LASTEXITCODE)" }
@@ -98,6 +99,11 @@ $Address = $Address.TrimEnd('/').ToLowerInvariant()
 if ($Address -and $Address -notmatch '^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d+)?$' -or $Address -like '*:443') { Stop-WithMessage '주소는 https://office.example.org 처럼 넣어 주세요.' }
 
 if (-not [Environment]::Is64BitOperatingSystem) { Stop-WithMessage '32비트 Windows에는 설치할 수 없습니다. 64비트 Windows 컴퓨터를 쓰거나 docs/install-cloud.md의 빌린 서버 설치를 이용해 주세요.' }
+
+# 두 번 눌러 창이 둘 뜨면 하나만 설치한다. 먼저 하던 창이 꺼졌으면 이어받는다.
+$lock = New-Object Threading.Mutex($false, 'Global\bokjion-install')
+$mine = try { $lock.WaitOne(0) } catch { $_.Exception.GetBaseException() -is [Threading.AbandonedMutexException] }
+if (-not $mine) { Stop-WithMessage '다른 창에서 이미 설치하고 있습니다. 이 창은 닫고 그 창을 기다려 주세요.' }
 
 Write-Host '1/5  Node.js 확인'
 $node = Find-Node
