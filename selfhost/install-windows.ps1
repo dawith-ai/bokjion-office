@@ -128,7 +128,9 @@ if (-not $node) { Stop-WithMessage '모든 사용자용 Node.js 24 이상이 필
 foreach ($part in $parts) { if (-not (Test-Path -LiteralPath (Join-Path $source $part))) { Stop-WithMessage "$part 폴더가 없습니다. 설치 파일을 새로 받아 다시 두 번 눌러 주세요." } }
 $installed = Test-Path (Join-Path $Target 'selfhost\server.mjs')
 if ((Test-Path $Target) -and ((Get-Item $Target -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { Stop-WithMessage "$Target 이 다른 폴더로 연결되어 있습니다. 지운 뒤 다시 실행해 주세요." }
-if ((Test-Path $Target) -and -not $installed -and (Get-ChildItem $Target -Force | Select-Object -First 1)) {
+# 설치하다 창을 닫으면 복지온 폴더 몇 개만 남는다. 그때는 이어서 설치하고, 모르는 파일이 하나라도 있으면 멈춘다.
+$own = $parts + 'data', 'package.json', 'LICENSE'
+if ((Test-Path $Target) -and -not $installed -and (Get-ChildItem $Target -Force | Where-Object { $own -notcontains $_.Name } | Select-Object -First 1)) {
   Stop-WithMessage "$Target 폴더에 다른 파일이 있습니다. 폴더를 비우거나 -Target 으로 다른 위치를 정해 주세요."
 }
 $old = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue

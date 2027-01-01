@@ -37,6 +37,7 @@ jobs:
           $env:BOKJION_ZIP = 'http://127.0.0.1:8099/none.zip'; $said = (& $one) -join ' '; Must ($LASTEXITCODE -eq 4 -and $said -match '받지 못했습니다') '못 받으면 알려 줌'
           $web = New-Item -ItemType Directory "$env:RUNNER_TEMP\web"; git archive --prefix=bokjion-office-main/ -o "$web\a.zip" HEAD
           $server = Start-Process python -ArgumentList '-m', 'http.server', '8099', '--bind', '127.0.0.1', '--directory', "$web" -PassThru; Start-Sleep 3; $env:BOKJION_ZIP = 'http://127.0.0.1:8099/a.zip'
+          New-Item -ItemType Directory C:\bokjion\data, C:\bokjion\lib, C:\bokjion\public | Out-Null # 전에 설치하다 창을 닫은 컴퓨터
           & $one; Must ($LASTEXITCODE -eq 0 -and (Test-Path C:\bokjion\data\setup-code.txt)) '파일 하나로 설치'; Stop-Process $server
           $app = "$env:USERPROFILE\Downloads\복지온 (1) [업무] & 김씨's 100% 자료!\bokjion-office-main"; [IO.Directory]::CreateDirectory($app) | Out-Null
           robocopy . $app /E /NFL /NDL /NJH /NJS /NP | Out-Null
