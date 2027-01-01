@@ -135,11 +135,12 @@ foreach ($part in $parts) { if (-not (Test-Path -LiteralPath (Join-Path $source 
 $installed = Test-Path (Join-Path $Target 'selfhost\server.mjs')
 if ((Test-Path $Target) -and ((Get-Item $Target -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { Stop-WithMessage "$Target 이 다른 폴더로 연결되어 있습니다. 지운 뒤 다시 실행해 주세요." }
 # 설치하다 창을 닫으면 복지온 폴더 몇 개만 남는다. 그때는 이어서 설치한다.
-# 관리자 권한으로 만든 기본 폴더이고, 모르는 파일이나 다른 곳으로 연결된 폴더가 없을 때만 그렇게 본다. 다른 사용자가 미리 넣어 둔 자료를 쓰지 않기 위해서다.
+# 관리자 권한으로 만든 기본 폴더이고, 모르는 파일이나 다른 곳으로 연결된 폴더가 없고 자료 폴더가 비었을 때만 그렇게 본다. 다른 사용자가 미리 넣어 둔 자료를 쓰지 않기 위해서다.
 $left = @(if (Test-Path $Target) { Get-ChildItem $Target -Force })
 $own = $parts + 'data', 'package.json', 'LICENSE'
 $half = $left -and $Target -eq 'C:\bokjion' -and (Get-Acl $Target).GetOwner([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-32-544' -and
-  -not ($left | Where-Object { $own -notcontains $_.Name -or $_.Attributes -band [IO.FileAttributes]::ReparsePoint })
+  -not ($left | Where-Object { $own -notcontains $_.Name -or $_.Attributes -band [IO.FileAttributes]::ReparsePoint }) -and
+  -not (Get-ChildItem (Join-Path $Target 'data') -Force -ErrorAction SilentlyContinue | Select-Object -First 1)
 if ($left -and -not $installed -and -not $half) {
   Stop-WithMessage "$Target 폴더에 다른 파일이 있습니다. 폴더를 비우거나 -Target 으로 다른 위치를 정해 주세요."
 }
