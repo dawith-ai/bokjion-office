@@ -48,7 +48,8 @@ jobs:
           $env:PLAYWRIGHT_AT = $tool; $env:BROWSER = 'msedge'
           & $node tests/flow-check.mjs http://127.0.0.1:8080 C:\bokjion\data\setup-code.txt "$env:RUNNER_TEMP\shots"; Must ($LASTEXITCODE -eq 0) '엣지에서 첫날 순서'
           & "$app\install-windows.cmd" -NoBrowser; Must ($LASTEXITCODE -eq 0) '업데이트'
-          Stop-ScheduledTask bokjion; Start-Sleep 2; Start-ScheduledTask bokjion; Start-Sleep 4
+          Stop-Process -Id (Get-NetTCPConnection -LocalPort 8080 -State Listen).OwningProcess -Force; $up = $false # 서버가 갑자기 죽음
+          for ($i = 0; $i -lt 100 -and -not $up; $i++) { Start-Sleep 1; $up = [bool](Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue) }; Must $up '갑자기 꺼져도 저절로 다시 켜짐'; Start-Sleep 3
           & $node tests/install-check.mjs verify C:\bokjion\data; Must ($LASTEXITCODE -eq 0) '업데이트와 다시 시작 뒤 자료'
           icacls C:\bokjion\data
           # 진짜 Tailscale은 사람이 로그인해야 하므로, 주소를 적고 기다리는 가짜로 순서만 확인한다.

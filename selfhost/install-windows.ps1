@@ -169,6 +169,7 @@ if ($connect) {
 
 Write-Host "3/5  $Target 에 복사"
 if ($old) {
+  Disable-ScheduledTask -TaskName $task | Out-Null    # 복사하는 동안 저절로 다시 켜지지 않게 한다. 4/5에서 새로 등록한다.
   Stop-ScheduledTask -TaskName $task
   for ($i = 0; $i -lt 20 -and (Get-ScheduledTask -TaskName $task).State -eq 'Running'; $i++) { Start-Sleep -Milliseconds 500 }
 }
@@ -200,8 +201,9 @@ if (-not $same -and (Test-Path -LiteralPath (Join-Path $source 'data\welfare.sql
 Write-Host '4/5  자동 시작'
 if ($Address) { Set-Content -Path $config -Value "WELFARE_PUBLIC_ORIGIN=$Address" -Encoding Ascii }
 $action = New-ScheduledTaskAction -Execute $node -Argument '--env-file-if-exists=data/bokjion.env selfhost/server.mjs' -WorkingDirectory $Target
-$trigger = New-ScheduledTaskTrigger -AtStartup
-$settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+# 작업 스케줄러의 '실패하면 다시 시작'은 켜진 뒤 갑자기 죽은 서버를 살리지 않는다. 1분마다 확인해서 꺼져 있을 때만 켠다.
+$trigger = @((New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)))
+$settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 $principal = New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount
 Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Force | Out-Null
 Start-ScheduledTask -TaskName $task
@@ -241,5 +243,7 @@ else { Write-Host '설치했습니다.' -ForegroundColor Green }
 Write-Host "주소: $open"
 Write-Host "자료: $Target\data   자동 백업: $Target\data\backups"
 if ($Address) { Write-Host '업무시간에는 이 컴퓨터를 켜 두세요. 꺼지면 직원이 들어올 수 없습니다.' }
+Write-Host ''
+Write-Host '다 됐습니다. 이 창은 닫아도 복지온은 계속 켜져 있습니다.'
 if (-not $NoBrowser) { if ($first) { Start-Process $first } else { Start-Process $open } }
 exit 0

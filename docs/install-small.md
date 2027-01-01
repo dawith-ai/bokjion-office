@@ -2,9 +2,12 @@
 
 **[복지온 시작하기](https://bokjion-demo.vercel.app/demo/start.html)** 화면에서 **복지온 받기**를 누르세요. 복지온은 무료입니다.
 
-1. **받은 파일을 두 번 누릅니다.** 창이 뜨면 **예**를 누르고 기다립니다.
-2. **직원도 쓸 거면 “예”를 누릅니다.** 브라우저에 영어 화면이 열립니다. **Sign in with Google**을 눌러 로그인하고, 허용하는 단추를 누릅니다. 두 번 열릴 수 있습니다.
-3. **기관 이름과 내 정보를 넣습니다.** 직원은 **직원** 메뉴에서 가입 링크를 보내 부릅니다.
+1. **“유지”를 누릅니다.** 브라우저 오른쪽 위에 파일을 받아도 되는지 묻는 경고가 나옵니다.
+2. **받은 파일을 두 번 누릅니다.** 경고가 나오면 **실행**, 이 컴퓨터를 바꿔도 되는지 물으면 **예**를 누르고 기다립니다.
+3. **직원도 쓸 거면 “예”를 누릅니다.** 브라우저에 영어 화면이 열립니다. **Sign in with Google**을 눌러 로그인하고, 허용하는 단추를 누릅니다. 두 번 열릴 수 있습니다.
+4. **기관 이름과 내 정보를 넣습니다.** 직원은 **직원** 메뉴에서 가입 링크를 보내 부릅니다.
+
+경고는 윈도우가 처음 보는 프로그램에 모두 띄우는 것입니다. 위의 복지온 화면에서 받은 파일일 때만 누르세요.
 
 여기까지가 설치의 전부입니다. 아래는 궁금하거나 막혔을 때만 보세요.
 
@@ -38,7 +41,7 @@ v0.20까지 `npm start`로 쓰던 기관은 그 창을 닫고, [ZIP 파일](http
 | 기관 도메인을 쓰는데 밖에서 안 열림 | 도메인의 A 레코드, 공유기 포트 연결, Caddy 실행 여부를 차례로 봅니다. |
 | Windows가 설치 파일을 막고 **실행** 단추도 없음 | 새 Windows 11의 보안 기능(스마트 앱 컨트롤)이나 백신이 막은 것일 수 있습니다. 보안 기능을 끄지 말고 다른 컴퓨터를 쓰거나 [빌린 서버에 설치하기](install-cloud.md)를 이용하세요. |
 | 설치했는데 켜지지 않음 | 8080번을 쓰는 다른 프로그램이 있는지 봅니다. 리눅스는 `journalctl -u bokjion`, Windows는 설치 파일이 알려 주는 명령으로 오류를 확인합니다. |
-| 지우고 싶음 | `data` 폴더를 먼저 옮겨 두세요. 직원 접속을 켰으면 `tailscale funnel reset`을 먼저 실행합니다. Windows는 관리자 PowerShell에서 `Stop-ScheduledTask bokjion; Unregister-ScheduledTask bokjion`, 리눅스는 `sudo systemctl disable --now bokjion`을 실행하고 설치된 폴더를 지웁니다. |
+| 지우고 싶음 | `data` 폴더를 먼저 옮겨 두세요. 직원 접속을 켰으면 `tailscale funnel reset`을 먼저 실행합니다. Windows는 관리자 PowerShell에서 `Disable-ScheduledTask bokjion; Stop-ScheduledTask bokjion; Unregister-ScheduledTask bokjion`, 리눅스는 `sudo systemctl disable --now bokjion`을 실행하고 설치된 폴더를 지웁니다. |
 | 직원이 비밀번호를 잊음 | **직원** 메뉴에서 비밀번호 재설정 링크를 만들어 보냅니다. |
 | 관리자가 비밀번호를 잊음 | 다른 관리자가 링크를 보냅니다. 관리자가 한 명뿐이면 설치된 폴더에서 `node selfhost/cli.mjs reset-password 이메일`을 관리자 권한으로 실행합니다. |
 
