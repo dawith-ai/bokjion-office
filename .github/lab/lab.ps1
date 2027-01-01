@@ -33,7 +33,7 @@ Say (NoNode)
 
 if ($Part -eq 'people') {
   Get-Process WWAHost, UserOOBEBroker -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
-  New-Item HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null; Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Edge ApplicationLocaleValue ko; Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Edge TranslateEnabled 0 -Type DWord
+  New-Item HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null; Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Edge ApplicationLocaleValue ko; Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Edge HideFirstRunExperience 1 -Type DWord; Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Edge TranslateEnabled 0 -Type DWord
   Shot 'desktop'
   $down = "$env:USERPROFILE\Downloads"; New-Item -ItemType Directory -Force $down | Out-Null
   Start-Process msedge '--no-first-run --force-renderer-accessibility --lang=ko --start-maximized https://bokjion-demo.vercel.app/demo/start.html'; Start-Sleep 15; Shot 'start-page'
@@ -52,7 +52,7 @@ if ($Part -eq 'people') {
     if ($now -ne $seen) { $seen = $now; $s = [int]((Get-Date) - $start).TotalSeconds; Say "${s}초 창: $now"; Shot 'install' }
     if ($now -match 'Open File|파일 열기|Windows protected|SmartScreen') { Shot 'warning'; $p = Press 'Open File|파일 열기|protected|SmartScreen' '^(Run|실행|Run anyway|More info|추가 정보)(\(.\))?$'; Say "경고창에서 누름: $p" }
     if (-not $asked -and (Tops | Where-Object { $_.Current.Name -eq '복지온' })) { Start-Sleep 1; Shot 'question'; $p = Press '^복지온$' '^(No|아니요|&No)'; Say "질문 창에서 누름: $p"; $asked = [bool]$p; Start-Sleep 3 }
-    if ($asked -and (Up) -and (Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Where-Object MainWindowTitle)) { Start-Sleep 12; $done = $true; break }
+    if ($asked -and (Up) -and (Titles) -match '첫 관리자') { Start-Sleep 12; $done = $true; break }
   }
   Say "두 번 누르고 화면이 열릴 때까지 $([int]((Get-Date) - $start).TotalSeconds)초"; Shot 'after-install'; Say "창: $(Titles)"
   Check $asked '직원 접속을 묻는 창이 뜸'; Check $done '끝나면 브라우저가 열림'; Check (Up) '복지온이 켜짐'
@@ -94,7 +94,7 @@ if ($Part -eq 'abuse') {
   $s = & $node tests/install-check.mjs setup C:\bokjion\data 2>&1 | Out-String; Check ($LASTEXITCODE -eq 0) '기관 만들기' $s
   # 두 번 연달아 누름
   $two = 1, 2 | ForEach-Object { Start-Process cmd.exe -ArgumentList '/c', "`"`"$pwd\install-windows.cmd`" -NoBrowser > `"$out\twice$_.txt`" 2>&1`"" -PassThru }; $two | Wait-Process -Timeout 240; Say "연달아 누른 결과 코드: $(($two | ForEach-Object ExitCode) -join ', ')"
-  1, 2 | ForEach-Object { Say "--- twice$_`n$(Get-Content "$out\twice$_.txt" -Raw -Encoding utf8)" }; Check ((WaitUp 30) -ge 0) '연달아 눌러도 끝나면 켜져 있음'
+  1, 2 | ForEach-Object { Say "--- twice$_`n$(Get-Content "$out\twice$_.txt" -Raw -Encoding utf8)" }; Check ((WaitUp 30) -ge 0) '연달아 눌러도 끝나면 켜져 있음'; $t2 = (Get-Content "$out\twice1.txt", "$out\twice2.txt" -Raw -Encoding utf8) -join ' '; Check ($t2 -match '다른 창에서 이미' -and $t2 -notmatch 'CategoryInfo') '둘째 창은 한국어로 알려 줌'
   # 서버가 갑자기 죽음
   $own = (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue).OwningProcess | Select-Object -First 1; if ($own) { Stop-Process -Id $own -Force }; Start-Sleep 1; Check (-not (Up)) '강제로 끔'
   $back = WaitUp 240; Check ($back -ge 0) "서버가 죽으면 저절로 다시 켜짐 (${back}초)" (Get-ScheduledTask bokjion -ErrorAction SilentlyContinue | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue | Out-String)
