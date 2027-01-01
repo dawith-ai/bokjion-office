@@ -19,7 +19,7 @@ function Press($window, $pattern) {
   foreach ($w in Tops) {
     if ($w.Current.Name -notmatch $window) { continue }
     foreach ($e in $w.FindAll('Descendants', $any)) {
-      if ($e.Current.Name -match $pattern) { $r = $e.Current.BoundingRectangle; if ($r.Width -gt 0) { [Lab.Mouse]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null; Start-Sleep -Milliseconds 300; [Lab.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Lab.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); return $e.Current.Name } }
+      if ($e.Current.Name -match $pattern) { $r = $e.Current.BoundingRectangle; if ($r.Width -gt 0) { [Lab.Mouse]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null; Start-Sleep -Milliseconds 300; [Lab.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Lab.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); return 'ok' } }
     }
   }
 }
@@ -36,9 +36,9 @@ if ($Part -eq 'people') {
   New-Item HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null; Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Edge ApplicationLocaleValue ko; Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Edge TranslateEnabled 0 -Type DWord
   Shot 'desktop'
   $down = "$env:USERPROFILE\Downloads"; New-Item -ItemType Directory -Force $down | Out-Null
-  Start-Process msedge '--no-first-run --lang=ko --start-maximized https://bokjion-demo.vercel.app/demo/start.html'; Start-Sleep 15; Shot 'start-page'
-  Say "받기 누름: $(Press 'Edge' '^복지온 받기$')"; Start-Sleep 12; Shot 'edge-download'; Say "창: $(Titles)"
-  Say "유지 누름: $(Press 'Edge|다운로드|Downloads' '^(유지|Keep)$')"; Start-Sleep 5; Shot 'edge-kept'
+  Start-Process msedge '--no-first-run --force-renderer-accessibility --lang=ko --start-maximized https://bokjion-demo.vercel.app/demo/start.html'; Start-Sleep 15; Shot 'start-page'
+  Press 'Edge' '^복지온 받기$' | Out-Null; Start-Sleep 12; Shot 'edge-download'; Say "창: $(Titles)"
+  Say "엣지 단추와 글: $((Tops | Where-Object { $_.Current.Name -match 'Edge|다운로드' } | ForEach-Object { $_.FindAll('Descendants', $any) } | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match '유지|삭제|손상|설치\.cmd|Keep' } | Select-Object -Unique) -join ' | ')"; Press 'Edge|다운로드|Downloads' '^(유지|Keep)$' | Out-Null; Start-Sleep 5; Shot 'edge-kept'
   $got = Get-ChildItem $down -Force; Say "다운로드 폴더: $(($got | ForEach-Object Name) -join ', ')"
   $file = $got | Where-Object Name -match '^복지온 설치.*\.cmd$' | Select-Object -First 1
   Check $file '유지를 누르면 한글 이름으로 저장됨' (($got | ForEach-Object Name) -join ', ')
@@ -51,7 +51,7 @@ if ($Part -eq 'people') {
     Start-Sleep 3; $now = Titles
     if ($now -ne $seen) { $seen = $now; $s = [int]((Get-Date) - $start).TotalSeconds; Say "${s}초 창: $now"; Shot 'install' }
     if ($now -match 'Open File|파일 열기|Windows protected|SmartScreen') { Shot 'warning'; $p = Press 'Open File|파일 열기|protected|SmartScreen' '^(Run|실행|Run anyway|More info|추가 정보)(\(.\))?$'; Say "경고창에서 누름: $p" }
-    if (-not $asked -and (Tops | Where-Object { $_.Current.Name -eq '복지온' })) { Start-Sleep 1; Shot 'question'; $p = Press '^복지온$' '^(No|아니요|&No)'; Say "질문 창에서 누름: $p"; $asked = [bool]$p }
+    if (-not $asked -and (Tops | Where-Object { $_.Current.Name -eq '복지온' })) { Start-Sleep 1; Shot 'question'; $p = Press '^복지온$' '^(No|아니요|&No)'; Say "질문 창에서 누름: $p"; $asked = [bool]$p; Start-Sleep 3 }
     if ($asked -and (Up) -and (Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Where-Object MainWindowTitle)) { Start-Sleep 12; $done = $true; break }
   }
   Say "두 번 누르고 화면이 열릴 때까지 $([int]((Get-Date) - $start).TotalSeconds)초"; Shot 'after-install'; Say "창: $(Titles)"
@@ -93,7 +93,7 @@ if ($Part -eq 'abuse') {
   $r = Setup | Select-Object -Last 1; Check ($r.code -eq 0 -and (Up)) '도중에 닫은 뒤 다시 누르면 설치됨' $r.code
   $s = & $node tests/install-check.mjs setup C:\bokjion\data 2>&1 | Out-String; Check ($LASTEXITCODE -eq 0) '기관 만들기' $s
   # 두 번 연달아 누름
-  $two = 1, 2 | ForEach-Object { Start-Process cmd.exe -ArgumentList '/c', "`"$pwd\install-windows.cmd`" -NoBrowser > `"$out\twice$_.txt`" 2>&1" -PassThru }; $two | Wait-Process -Timeout 240; Say "연달아 누른 결과 코드: $(($two | ForEach-Object ExitCode) -join ', ')"
+  $two = 1, 2 | ForEach-Object { Start-Process cmd.exe -ArgumentList '/c', "`"`"$pwd\install-windows.cmd`" -NoBrowser > `"$out\twice$_.txt`" 2>&1`"" -PassThru }; $two | Wait-Process -Timeout 240; Say "연달아 누른 결과 코드: $(($two | ForEach-Object ExitCode) -join ', ')"
   1, 2 | ForEach-Object { Say "--- twice$_`n$(Get-Content "$out\twice$_.txt" -Raw -Encoding utf8)" }; Check ((WaitUp 30) -ge 0) '연달아 눌러도 끝나면 켜져 있음'
   # 서버가 갑자기 죽음
   $own = (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue).OwningProcess | Select-Object -First 1; if ($own) { Stop-Process -Id $own -Force }; Start-Sleep 1; Check (-not (Up)) '강제로 끔'
