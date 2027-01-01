@@ -37,6 +37,9 @@ jobs:
           $env:BOKJION_ZIP = 'http://127.0.0.1:8099/none.zip'; $said = (& $one) -join ' '; Must ($LASTEXITCODE -eq 4 -and $said -match '받지 못했습니다') '못 받으면 알려 줌'
           $web = New-Item -ItemType Directory "$env:RUNNER_TEMP\web"; git archive --prefix=bokjion-office-main/ -o "$web\a.zip" HEAD
           $server = Start-Process python -ArgumentList '-m', 'http.server', '8099', '--bind', '127.0.0.1', '--directory', "$web" -PassThru; Start-Sleep 3; $env:BOKJION_ZIP = 'http://127.0.0.1:8099/a.zip'
+          New-Item -ItemType Directory C:\bokjion\data, C:\bokjion\lib, C:\bokjion\public | Out-Null; icacls C:\bokjion /setowner "$env:USERNAME" | Out-Null; Set-Content C:\bokjion\lib\mine.txt mine
+          & $one | Out-Null; Must ($LASTEXITCODE -eq 1 -and (Test-Path C:\bokjion\lib\mine.txt)) '다른 사용자가 만든 폴더는 건드리지 않음'
+          icacls C:\bokjion /setowner '*S-1-5-32-544' | Out-Null # 전에 설치하다 창을 닫은 컴퓨터
           & $one; Must ($LASTEXITCODE -eq 0 -and (Test-Path C:\bokjion\data\setup-code.txt)) '파일 하나로 설치'; Stop-Process $server
           $app = "$env:USERPROFILE\Downloads\복지온 (1) [업무] & 김씨's 100% 자료!\bokjion-office-main"; [IO.Directory]::CreateDirectory($app) | Out-Null
           robocopy . $app /E /NFL /NDL /NJH /NJS /NP | Out-Null
@@ -47,7 +50,8 @@ jobs:
           $env:PLAYWRIGHT_AT = $tool; $env:BROWSER = 'msedge'
           & $node tests/flow-check.mjs http://127.0.0.1:8080 C:\bokjion\data\setup-code.txt "$env:RUNNER_TEMP\shots"; Must ($LASTEXITCODE -eq 0) '엣지에서 첫날 순서'
           & "$app\install-windows.cmd" -NoBrowser; Must ($LASTEXITCODE -eq 0) '업데이트'
-          Stop-ScheduledTask bokjion; Start-Sleep 2; Start-ScheduledTask bokjion; Start-Sleep 4
+          Stop-Process -Id (Get-NetTCPConnection -LocalPort 8080 -State Listen).OwningProcess -Force; $up = $false # 서버가 갑자기 죽음
+          for ($i = 0; $i -lt 100 -and -not $up; $i++) { Start-Sleep 1; $up = [bool](Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue) }; Must $up '갑자기 꺼져도 저절로 다시 켜짐'; Start-Sleep 3
           & $node tests/install-check.mjs verify C:\bokjion\data; Must ($LASTEXITCODE -eq 0) '업데이트와 다시 시작 뒤 자료'
           icacls C:\bokjion\data
           # 진짜 Tailscale은 사람이 로그인해야 하므로, 주소를 적고 기다리는 가짜로 순서만 확인한다.
