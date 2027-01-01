@@ -134,9 +134,13 @@ if (-not $node) { Stop-WithMessage '모든 사용자용 Node.js 24 이상이 필
 foreach ($part in $parts) { if (-not (Test-Path -LiteralPath (Join-Path $source $part))) { Stop-WithMessage "$part 폴더가 없습니다. 설치 파일을 새로 받아 다시 두 번 눌러 주세요." } }
 $installed = Test-Path (Join-Path $Target 'selfhost\server.mjs')
 if ((Test-Path $Target) -and ((Get-Item $Target -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { Stop-WithMessage "$Target 이 다른 폴더로 연결되어 있습니다. 지운 뒤 다시 실행해 주세요." }
-# 설치하다 창을 닫으면 복지온 폴더 몇 개만 남는다. 그때는 이어서 설치하고, 모르는 파일이 하나라도 있으면 멈춘다.
+# 설치하다 창을 닫으면 복지온 폴더 몇 개만 남는다. 그때는 이어서 설치한다.
+# 관리자 권한으로 만든 기본 폴더이고, 모르는 파일이나 다른 곳으로 연결된 폴더가 없을 때만 그렇게 본다. 다른 사용자가 미리 넣어 둔 자료를 쓰지 않기 위해서다.
+$left = @(if (Test-Path $Target) { Get-ChildItem $Target -Force })
 $own = $parts + 'data', 'package.json', 'LICENSE'
-if ((Test-Path $Target) -and -not $installed -and (Get-ChildItem $Target -Force | Where-Object { $own -notcontains $_.Name } | Select-Object -First 1)) {
+$half = $left -and $Target -eq 'C:\bokjion' -and (Get-Acl $Target).GetOwner([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-32-544' -and
+  -not ($left | Where-Object { $own -notcontains $_.Name -or $_.Attributes -band [IO.FileAttributes]::ReparsePoint })
+if ($left -and -not $installed -and -not $half) {
   Stop-WithMessage "$Target 폴더에 다른 파일이 있습니다. 폴더를 비우거나 -Target 으로 다른 위치를 정해 주세요."
 }
 $old = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
@@ -175,7 +179,8 @@ if ($connect) {
 
 Write-Host "3/5  $Target 에 복사"
 if ($old) {
-  Disable-ScheduledTask -TaskName $task | Out-Null    # 복사하는 동안 저절로 다시 켜지지 않게 한다. 4/5에서 새로 등록한다.
+  # 복사하는 동안 1분마다 다시 켜지지 않게 한다. 여기서 멈추더라도 컴퓨터를 다시 켜면 켜진다. 4/5에서 새로 등록한다.
+  Set-ScheduledTask -TaskName $task -Trigger (New-ScheduledTaskTrigger -AtStartup) | Out-Null
   Stop-ScheduledTask -TaskName $task
   for ($i = 0; $i -lt 20 -and (Get-ScheduledTask -TaskName $task).State -eq 'Running'; $i++) { Start-Sleep -Milliseconds 500 }
 }
@@ -223,7 +228,7 @@ for ($i = 0; $i -lt 60 -and -not $ready; $i++) {
   catch { if ($_.Exception.Response) { $ready = $true } else { Start-Sleep -Milliseconds 500 } }
 }
 if (-not $ready) {
-  Stop-WithMessage "복지온이 켜지지 않았습니다. 8080번을 쓰는 다른 프로그램이 있는지 보고, 관리자 PowerShell에서 아래 명령으로 오류를 확인해 주세요.`n  cd $Target; node --env-file-if-exists=data/bokjion.env selfhost/server.mjs"
+  Stop-WithMessage "복지온이 켜지지 않았습니다. 8080번을 쓰는 다른 프로그램이 있는지 보고, 관리자 PowerShell에서 아래 명령으로 오류를 확인해 주세요.`n  Disable-ScheduledTask $task; Stop-ScheduledTask $task; cd $Target; node --env-file-if-exists=data/bokjion.env selfhost/server.mjs`n고친 뒤에는 이 설치 파일을 다시 두 번 눌러 주세요."
 }
 
 $open = $local; if ($Address) { $open = $Address }
@@ -250,6 +255,7 @@ Write-Host "주소: $open"
 Write-Host "자료: $Target\data   자동 백업: $Target\data\backups"
 if ($Address) { Write-Host '업무시간에는 이 컴퓨터를 켜 두세요. 꺼지면 직원이 들어올 수 없습니다.' }
 Write-Host ''
-Write-Host '다 됐습니다. 이 창은 닫아도 복지온은 계속 켜져 있습니다.'
+if ($connect -and $Address -and -not $late) { Write-Host '이 창을 닫고, 설치 파일을 다시 두 번 눌러 로그인해 주세요.' -ForegroundColor Yellow }
+else { Write-Host '다 됐습니다. 이 창은 닫아도 복지온은 계속 켜져 있습니다.' }
 if (-not $NoBrowser) { if ($first) { Start-Process $first } else { Start-Process $open } }
 exit 0
