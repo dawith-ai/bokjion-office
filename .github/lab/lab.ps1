@@ -95,6 +95,11 @@ if ($Part -eq 'abuse') {
   # 두 번 연달아 누름
   $two = 1, 2 | ForEach-Object { Start-Process cmd.exe -ArgumentList '/c', "`"`"$pwd\install-windows.cmd`" -NoBrowser > `"$out\twice$_.txt`" 2>&1`"" -PassThru }; $two | Wait-Process -Timeout 240; Say "연달아 누른 결과 코드: $(($two | ForEach-Object ExitCode) -join ', ')"
   1, 2 | ForEach-Object { Say "--- twice$_`n$(Get-Content "$out\twice$_.txt" -Raw -Encoding utf8)" }; Check ((WaitUp 30) -ge 0) '연달아 눌러도 끝나면 켜져 있음'; $t2 = (Get-Content "$out\twice1.txt", "$out\twice2.txt" -Raw -Encoding utf8) -join ' '; Check ($t2 -match '다른 창에서 이미' -and $t2 -notmatch 'CategoryInfo') '둘째 창은 한국어로 알려 줌'
+  # 업데이트하다 창을 닫음: 재부팅하면 켜질 수 있게 작업이 살아 있어야 한다.
+  $p = Start-Process cmd.exe -ArgumentList '/c', "`"$pwd\install-windows.cmd`" -NoBrowser" -PassThru; $t = Get-Date
+  while ((Up) -and ((Get-Date) - $t).TotalSeconds -lt 60) { Start-Sleep -Milliseconds 30 }; taskkill /T /F /PID $p.Id | Out-Null; $k = Get-ScheduledTask bokjion
+  Check ($k.State -ne 'Disabled' -and @($k.Triggers).Count -ge 1) '업데이트하다 닫아도 재부팅하면 켜지게 남음' $k.State; Say "그때 트리거 $(@($k.Triggers).Count)개, 상태 $($k.State)"
+  $r = Setup | Select-Object -Last 1; Check ($r.code -eq 0 -and (Up) -and @((Get-ScheduledTask bokjion).Triggers).Count -eq 2) '다시 누르면 업데이트를 마침' $r.code
   # 서버가 갑자기 죽음
   $own = (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue).OwningProcess | Select-Object -First 1; if ($own) { Stop-Process -Id $own -Force }; Start-Sleep 1; Check (-not (Up)) '강제로 끔'
   $back = WaitUp 240; Check ($back -ge 0) "서버가 죽으면 저절로 다시 켜짐 (${back}초)" (Get-ScheduledTask bokjion -ErrorAction SilentlyContinue | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue | Out-String)
