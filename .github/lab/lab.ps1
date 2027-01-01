@@ -14,11 +14,12 @@ function Shot($name) {
 $root = [Windows.Automation.AutomationElement]::RootElement; $any = [Windows.Automation.Condition]::TrueCondition
 function Tops { @($root.FindAll('Children', $any)) }
 function Titles { (Tops | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join ' / ' }
+Add-Type -Name Mouse -Namespace Lab -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);'
 function Press($window, $pattern) {
   foreach ($w in Tops) {
     if ($w.Current.Name -notmatch $window) { continue }
     foreach ($e in $w.FindAll('Descendants', $any)) {
-      if ($e.Current.Name -match $pattern) { try { $e.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); return $e.Current.Name } catch { } }
+      if ($e.Current.Name -match $pattern) { $r = $e.Current.BoundingRectangle; if ($r.Width -gt 0) { [Lab.Mouse]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null; Start-Sleep -Milliseconds 300; [Lab.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Lab.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); return $e.Current.Name } }
     }
   }
 }
@@ -31,22 +32,25 @@ Say "UAC $((Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Pol
 Say (NoNode)
 
 if ($Part -eq 'people') {
+  Get-Process WWAHost, UserOOBEBroker -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
+  New-Item HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null; Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Edge ApplicationLocaleValue ko; Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Edge TranslateEnabled 0 -Type DWord
   Shot 'desktop'
   $down = "$env:USERPROFILE\Downloads"; New-Item -ItemType Directory -Force $down | Out-Null
-  Start-Process msedge '--no-first-run --start-maximized https://bokjion-demo.vercel.app/demo/start.html'; Start-Sleep 15; Shot 'start-page'
-  Start-Process msedge 'https://bokjion-demo.vercel.app/install-windows.cmd'; Start-Sleep 12; Shot 'edge-download'; Say "창: $(Titles)"
+  Start-Process msedge '--no-first-run --lang=ko --start-maximized https://bokjion-demo.vercel.app/demo/start.html'; Start-Sleep 15; Shot 'start-page'
+  Say "받기 누름: $(Press 'Edge' '^복지온 받기$')"; Start-Sleep 12; Shot 'edge-download'; Say "창: $(Titles)"
+  Say "유지 누름: $(Press 'Edge|다운로드|Downloads' '^(유지|Keep)$')"; Start-Sleep 5; Shot 'edge-kept'
   $got = Get-ChildItem $down -Force; Say "다운로드 폴더: $(($got | ForEach-Object Name) -join ', ')"
   $file = $got | Where-Object Name -match '^복지온 설치.*\.cmd$' | Select-Object -First 1
-  Check $file '엣지가 한글 이름으로 바로 저장함' (($got | ForEach-Object Name) -join ', ')
+  Check $file '유지를 누르면 한글 이름으로 저장됨' (($got | ForEach-Object Name) -join ', ')
   if (-not $file) { curl.exe -s -o "$down\복지온 설치.cmd" https://bokjion-demo.vercel.app/install-windows.cmd; Set-Content -LiteralPath "$down\복지온 설치.cmd" -Stream Zone.Identifier "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://bokjion-demo.vercel.app/install-windows.cmd"; $file = Get-Item "$down\복지온 설치.cmd" }
   Say "인터넷 표시: $((Get-Content -LiteralPath $file.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue) -join ' ')"
   Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
   # 탐색기에서 두 번 누른 것과 같다.
   explorer.exe $file.FullName; $start = Get-Date; $seen = ''; $asked = $false; $done = $false
-  while (((Get-Date) - $start).TotalSeconds -lt 600) {
+  while (((Get-Date) - $start).TotalSeconds -lt 240) {
     Start-Sleep 3; $now = Titles
     if ($now -ne $seen) { $seen = $now; $s = [int]((Get-Date) - $start).TotalSeconds; Say "${s}초 창: $now"; Shot 'install' }
-    if ($now -match 'Open File|파일 열기|Windows protected|SmartScreen') { Shot 'warning'; $p = Press 'Open File|파일 열기|protected|SmartScreen' '^(Run|실행|Run anyway|More info|추가 정보)'; Say "경고창에서 누름: $p" }
+    if ($now -match 'Open File|파일 열기|Windows protected|SmartScreen') { Shot 'warning'; $p = Press 'Open File|파일 열기|protected|SmartScreen' '^(Run|실행|Run anyway|More info|추가 정보)(\(.\))?$'; Say "경고창에서 누름: $p" }
     if (-not $asked -and (Tops | Where-Object { $_.Current.Name -eq '복지온' })) { Start-Sleep 1; Shot 'question'; $p = Press '^복지온$' '^(No|아니요|&No)'; Say "질문 창에서 누름: $p"; $asked = [bool]$p }
     if ($asked -and (Up) -and (Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Where-Object MainWindowTitle)) { Start-Sleep 12; $done = $true; break }
   }
@@ -93,7 +97,7 @@ if ($Part -eq 'abuse') {
   1, 2 | ForEach-Object { Say "--- twice$_`n$(Get-Content "$out\twice$_.txt" -Raw -Encoding utf8)" }; Check ((WaitUp 30) -ge 0) '연달아 눌러도 끝나면 켜져 있음'
   # 서버가 갑자기 죽음
   $own = (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue).OwningProcess | Select-Object -First 1; if ($own) { Stop-Process -Id $own -Force }; Start-Sleep 1; Check (-not (Up)) '강제로 끔'
-  $back = WaitUp 240; Check ($back -ge 0) "서버가 죽으면 저절로 다시 켜짐 (${back}초)" (Get-ScheduledTask bokjion | Get-ScheduledTaskInfo | Out-String)
+  $back = WaitUp 240; Check ($back -ge 0) "서버가 죽으면 저절로 다시 켜짐 (${back}초)" (Get-ScheduledTask bokjion -ErrorAction SilentlyContinue | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue | Out-String)
   if ($back -lt 0) { Start-ScheduledTask bokjion; Check ((WaitUp 30) -ge 0) '손으로는 켜짐' }
   $s = & $node tests/install-check.mjs verify C:\bokjion\data 2>&1 | Out-String; Check ($LASTEXITCODE -eq 0) '갑자기 꺼진 뒤에도 자료 그대로' $s
   # 일반 직원 계정은 자료를 못 읽어야 한다.
